@@ -1,10 +1,7 @@
-"""
-STABLE_Systemic_Financial_Stability_Simulation_Engine
-"""
+"""STABLE command-line and dashboard entry point."""
 
-def main():
-    print("Project initialized successfully.")
+from stable.cli import main
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

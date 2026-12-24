@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1425">
+  <meta name="description" content="STABLE is a transparent systemic financial stability stress-testing and contagion simulation workbench.">
+  <title>STABLE | Financial Stability Workbench</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="/" aria-label="STABLE home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand-copy"><strong>STABLE</strong><small>RISK INTELLIGENCE</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="side-nav">
+        <a class="nav-item active" href="#overview" aria-current="page"><span class="nav-icon">◫</span> Overview</a>
+        <a class="nav-item" href="#scenario"><span class="nav-icon">⌁</span> Stress scenarios</a>
+        <a class="nav-item" href="#network"><span class="nav-icon">◎</span> Exposure network</a>
+        <a class="nav-item" href="#distribution"><span class="nav-icon">▥</span> Monte Carlo</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-status"><span class="status-dot"></span><span><strong>Engine online</strong><small>Local simulation runtime</small></span></div>
+        <div class="sidebar-note">Research-grade framework<br>Illustrative data · Not forecasts</div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="overview">
+      <header class="topbar">
+        <div class="breadcrumb">Risk analytics <span>/</span> <strong>Systemic stability</strong></div>
+        <div class="topbar-right"><span class="environment-pill"><i></i> LOCAL ENVIRONMENT</span><span class="avatar" aria-label="STABLE workspace">S</span></div>
+      </header>
+
+      <section class="hero-section">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> SYSTEMIC RISK INTELLIGENCE</div>
+          <h1>Financial stability<br><span>simulation workbench.</span></h1>
+          <p class="hero-copy">Stress the balance sheets. Trace the connections. Understand how shocks travel through the system.</p>
+          <div class="hero-meta"><span class="live-dot"></span> Simulation engine ready <span class="meta-divider">·</span> <span id="last-run">No simulation run yet</span></div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+          <div class="orbit-core"><span>ST</span></div>
+          <span class="orbit-node node-a"></span><span class="orbit-node node-b"></span><span class="orbit-node node-c"></span><span class="orbit-node node-d"></span>
+          <span class="orbit-label label-top">CAPITAL</span><span class="orbit-label label-bottom">CONTAGION</span>
+        </div>
+      </section>
+
+      <section class="section-heading">
+        <div><div class="section-kicker">01 / SYSTEM SNAPSHOT</div><h2>Stability overview</h2></div>
+        <div class="section-actions"><span class="data-caption">ILLUSTRATIVE FIVE-INSTITUTION NETWORK</span><button class="button button-quiet" id="download-report" type="button" disabled>↓ <span>Export report</span></button></div>
+      </section>
+
+      <section class="metrics-grid" aria-label="Simulation key metrics">
+        <article class="metric-card metric-primary"><div class="metric-top"><span>Institutions in network</span><span class="metric-symbol">▦</span></div><div class="metric-value" id="metric-institutions">—</div><div class="metric-foot">Connected balance sheets</div></article>
+        <article class="metric-card"><div class="metric-top"><span>Institutions defaulted</span><span class="metric-symbol danger-symbol">⌁</span></div><div class="metric-value" id="metric-defaults">—</div><div class="metric-foot" id="metric-defaults-foot">Awaiting stress test</div></article>
+        <article class="metric-card"><div class="metric-top"><span>System loss / assets</span><span class="metric-symbol">◒</span></div><div class="metric-value" id="metric-loss">—</div><div class="metric-foot">Direct + contagion losses</div></article>
+        <article class="metric-card"><div class="metric-top"><span>95% tail loss (CVaR)</span><span class="metric-symbol">↗</span></div><div class="metric-value" id="metric-cvar">—</div><div class="metric-foot">Mean loss in worst 5% of runs</div></article>
+      </section>
+
+      <section class="workspace-grid" id="scenario">
+        <article class="panel controls-panel">
+          <div class="panel-heading"><div><div class="section-kicker">02 / SCENARIO DESIGN</div><h2>Configure stress test</h2></div><span class="panel-index">INPUT 01</span></div>
+          <p class="panel-description">Adjust system-wide assumptions. Changes are applied consistently across the network.</p>
+          <div class="preset-row"><label for="preset">Scenario preset</label><select id="preset"><option value="baseline">Baseline</option><option value="adverse" selected>Adverse</option><option value="severe">Severe</option><option value="custom">Custom assumptions</option></select></div>
+          <div class="range-control"><div class="range-header"><label for="asset-loss">Asset price shock</label><output id="asset-loss-value" for="asset-loss">7.5%</output></div><input id="asset-loss" type="range" min="0" max="35" step="0.5" value="7.5"><div class="range-scale"><span>0% · No shock</span><span>35% · Extreme</span></div></div>
+          <div class="range-control"><div class="range-header"><label for="funding-outflow">Funding outflow</label><output id="funding-outflow-value" for="funding-outflow">9.0%</output></div><input id="funding-outflow" type="range" min="0" max="40" step="0.5" value="9"><div class="range-scale"><span>0% · Stable</span><span>40% · Severe</span></div></div>
+          <div class="range-control"><div class="range-header"><label for="recovery-rate">Counterparty recovery</label><output id="recovery-rate-value" for="recovery-rate">35.0%</output></div><input id="recovery-rate" type="range" min="0" max="100" step="1" value="35"><div class="range-scale"><span>0% · No recovery</span><span>100% · Full</span></div></div>
+          <div class="range-control"><div class="range-header"><label for="haircut">Fire-sale haircut</label><output id="haircut-value" for="haircut">22.0%</output></div><input id="haircut" type="range" min="0" max="70" step="1" value="22"><div class="range-scale"><span>0% · No haircut</span><span>70% · Extreme</span></div></div>
+          <div class="control-divider"></div>
+          <div class="range-control compact-range"><div class="range-header"><label for="runs">Monte Carlo simulations</label><output id="runs-value" for="runs">500 runs</output></div><input id="runs" type="range" min="100" max="2000" step="100" value="500"><div class="range-scale"><span>100</span><span>2,000</span></div></div>
+          <div class="button-row"><button class="button button-secondary" id="reset-button" type="button">Reset assumptions</button><button class="button button-primary" id="run-button" type="button"><span>Run simulation</span><span aria-hidden="true">↗</span></button></div>
+          <p class="form-message" id="form-message" role="status" aria-live="polite">Ready. Run the model to calculate stress outcomes.</p>
+        </article>
+
+        <div class="analysis-column">
+          <article class="panel loss-panel">
+            <div class="panel-heading"><div><div class="section-kicker">03 / LOSS ATTRIBUTION</div><h2>Where losses originate</h2></div><span class="panel-index">OUTPUT 01</span></div>
+            <p class="panel-description">Loss decomposition separates the initial balance-sheet shock from losses transmitted through counterparties.</p>
+            <div class="loss-total"><span>Total modeled loss</span><strong id="loss-total-value">—</strong></div>
+            <div class="loss-stack" aria-label="Direct and contagion loss composition"><div class="loss-direct" id="direct-bar"></div><div class="loss-contagion" id="contagion-bar"></div></div>
+            <div class="legend-row"><span><i class="legend-dot direct-dot"></i>Direct losses <strong id="direct-value">—</strong></span><span><i class="legend-dot contagion-dot"></i>Contagion losses <strong id="contagion-value">—</strong></span></div>
+            <div class="insight-line"><span class="insight-icon">i</span><p id="loss-insight">Run a simulation to see the loss channels and their relative contribution.</p></div>
+          </article>
+
+          <article class="panel distribution-panel" id="distribution">
+            <div class="panel-heading"><div><div class="section-kicker">04 / DISTRIBUTION ANALYSIS</div><h2>Monte Carlo loss distribution</h2></div><span class="panel-index">OUTPUT 02</span></div>
+            <div class="distribution-stats"><div><span>Mean loss ratio</span><strong id="mean-loss">—</strong></div><div><span>95% VaR</span><strong id="var-loss">—</strong></div><div><span>99th percentile</span><strong id="p99-loss">—</strong></div></div>
+            <div class="chart-wrap"><svg id="distribution-chart" viewBox="0 0 640 190" role="img" aria-label="Monte Carlo distribution of system loss ratios"><text x="320" y="92" text-anchor="middle" class="chart-placeholder">Run the simulation to generate the distribution</text></svg></div>
+            <div class="chart-axis"><span>Lower system loss</span><span>Share of runs by loss band</span><span>Higher system loss</span></div>
+            <div class="distribution-foot"><span><i class="legend-dot distribution-dot"></i>Simulation frequency</span><span id="run-seed">Seed: —</span></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel network-panel" id="network">
+          <div class="panel-heading"><div><div class="section-kicker">05 / COUNTERPARTY MAP</div><h2>Interbank exposure network</h2></div><span class="panel-index">TOPOLOGY</span></div>
+          <p class="panel-description">Each link represents a lender's exposure to a borrower. Node status reflects the latest deterministic stress test.</p>
+          <div class="network-canvas" id="network-canvas" role="img" aria-label="Five-institution counterparty network map"><span class="network-empty">Run a simulation to map the network.</span></div>
+          <div class="network-legend"><span><i class="node-key healthy-key"></i>Capital positive</span><span><i class="node-key failed-key"></i>Defaulted</span><span><i class="line-key"></i>Exposure direction →</span></div>
+        </article>
+        <article class="panel institutions-panel">
+          <div class="panel-heading"><div><div class="section-kicker">06 / INSTITUTION DETAIL</div><h2>Balance-sheet impact</h2></div><span class="panel-index">INSTITUTIONS</span></div>
+          <div class="table-scroll"><table><thead><tr><th>Institution</th><th>Direct loss</th><th>Contagion</th><th>Capital remaining</th><th>Status</th></tr></thead><tbody id="institution-rows"><tr><td colspan="5" class="empty-cell">Run a simulation to inspect institution-level outcomes.</td></tr></tbody></table></div>
+          <div class="table-note">Losses and capital shown in illustrative currency units.</div>
+        </article>
+      </section>
+
+      <footer class="footer"><div><strong>STABLE</strong> · Systemic Financial Stability Simulation Engine</div><div>Transparent assumptions <span>·</span> Reproducible runs <span>·</span> Synthetic demo data</div></footer>
+    </main>
+  </div>
+</body>
+</html>

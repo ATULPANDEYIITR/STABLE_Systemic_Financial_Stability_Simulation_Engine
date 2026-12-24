@@ -1,0 +1,64 @@
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from stable.server import StableRequestHandler
+from stable.service import demo_payload
+
+
+class ServerIntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), StableRequestHandler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base_url = f"http://127.0.0.1:{cls.server.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def test_health_endpoint(self):
+        with urlopen(f"{self.base_url}/api/health", timeout=2) as response:
+            payload = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(payload["status"], "ok")
+            self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+
+    def test_dashboard_is_served(self):
+        with urlopen(self.base_url, timeout=2) as response:
+            body = response.read().decode("utf-8")
+            self.assertIn("Financial stability", body)
+            self.assertIn("Content-Security-Policy", response.headers)
+
+    def test_simulation_api(self):
+        payload = demo_payload()
+        payload["monte_carlo"]["runs"] = 5
+        request = Request(
+            f"{self.base_url}/api/simulate",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=5) as response:
+            result = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(result["monte_carlo"]["runs"], 5)
+
+    def test_wrong_content_type_is_rejected(self):
+        request = Request(
+            f"{self.base_url}/api/simulate", data=b"{}",
+            headers={"Content-Type": "text/plain"}, method="POST",
+        )
+        with self.assertRaises(HTTPError) as context:
+            urlopen(request, timeout=2)
+        self.assertEqual(context.exception.code, 415)
+
+
+if __name__ == "__main__":
+    unittest.main()

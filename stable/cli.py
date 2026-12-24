@@ -1,0 +1,65 @@
+"""Command-line entry points for the STABLE simulator."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+
+from .engine import run_stress_test
+from .monte_carlo import run_monte_carlo
+from .models import MonteCarloConfig
+from .scenarios import demo_network, scenario_presets
+from .server import serve
+
+
+def _simulate(args: argparse.Namespace) -> int:
+    network = demo_network()
+    scenario = scenario_presets()[args.scenario]
+    stress = run_stress_test(network, scenario).to_dict()
+    monte_carlo = run_monte_carlo(
+        network,
+        scenario,
+        MonteCarloConfig(runs=args.runs, seed=args.seed),
+    )
+    report = {"stress_test": stress, "monte_carlo": monte_carlo}
+    rendered = json.dumps(report, indent=2, allow_nan=False)
+    if args.output:
+        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
+        print(f"Report written to {args.output}")
+    else:
+        print(rendered)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="stable",
+        description="Systemic financial stability stress testing and contagion simulation.",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+    serve_parser = subparsers.add_parser("serve", help="start the local interactive dashboard")
+    serve_parser.add_argument("--host", default=os.getenv("STABLE_HOST", "127.0.0.1"))
+    serve_parser.add_argument("--port", type=int, default=int(os.getenv("STABLE_PORT", "8765")))
+    serve_parser.set_defaults(handler=lambda args: (serve(args.host, args.port) or 0))
+
+    simulate_parser = subparsers.add_parser("simulate", help="run a reproducible demo stress test")
+    simulate_parser.add_argument("--scenario", choices=sorted(scenario_presets()), default="adverse")
+    simulate_parser.add_argument("--runs", type=int, default=500)
+    simulate_parser.add_argument("--seed", type=int, default=42)
+    simulate_parser.add_argument("--output", help="optional JSON report path")
+    simulate_parser.set_defaults(handler=_simulate)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        args = parser.parse_args(["serve"])
+    try:
+        return args.handler(args)
+    except (OSError, ValueError) as error:
+        parser.exit(2, f"stable: error: {error}\n")
+    return 2

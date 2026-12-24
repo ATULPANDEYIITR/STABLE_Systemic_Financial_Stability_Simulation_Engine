@@ -1,0 +1,240 @@
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const percent = (value) => (Number(value || 0) * 100).toFixed(2) + '%';
+const amount = (value) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Number(value || 0));
+const svgNS = 'http://www.w3.org/2000/svg';
+let basePayload = null;
+let latestReport = null;
+let latestAssumptions = null;
+
+const presets = {
+  baseline: { name: 'Baseline', asset_loss_rate: 0.025, funding_outflow_rate: 0.04, recovery_rate: 0.50, fire_sale_haircut: 0.12 },
+  adverse: { name: 'Adverse', asset_loss_rate: 0.075, funding_outflow_rate: 0.09, recovery_rate: 0.35, fire_sale_haircut: 0.22 },
+  severe: { name: 'Severe', asset_loss_rate: 0.14, funding_outflow_rate: 0.16, recovery_rate: 0.20, fire_sale_haircut: 0.35 }
+};
+
+function setMessage(message, type) {
+  const element = $('form-message');
+  element.textContent = message;
+  element.className = ('form-message ' + (type || '')).trim();
+}
+
+function readScenario() {
+  const preset = $('preset').value;
+  return {
+    name: preset === 'custom' ? 'Custom assumptions' : presets[preset].name,
+    asset_loss_rate: Number($('asset-loss').value) / 100,
+    funding_outflow_rate: Number($('funding-outflow').value) / 100,
+    recovery_rate: Number($('recovery-rate').value) / 100,
+    fire_sale_haircut: Number($('haircut').value) / 100
+  };
+}
+
+function syncOutputs() {
+  $('asset-loss-value').textContent = Number($('asset-loss').value).toFixed(1) + '%';
+  $('funding-outflow-value').textContent = Number($('funding-outflow').value).toFixed(1) + '%';
+  $('recovery-rate-value').textContent = Number($('recovery-rate').value).toFixed(1) + '%';
+  $('haircut-value').textContent = Number($('haircut').value).toFixed(1) + '%';
+  $('runs-value').textContent = $('runs').value + ' runs';
+}
+
+function loadPreset(name) {
+  const scenario = presets[name];
+  if (!scenario) return;
+  $('asset-loss').value = scenario.asset_loss_rate * 100;
+  $('funding-outflow').value = scenario.funding_outflow_rate * 100;
+  $('recovery-rate').value = scenario.recovery_rate * 100;
+  $('haircut').value = scenario.fire_sale_haircut * 100;
+  syncOutputs();
+}
+
+function formatMoney(value) { return amount(value) + ' units'; }
+
+function renderReport(report) {
+  latestReport = report;
+  const stress = report.stress_test;
+  const mc = report.monte_carlo;
+  $('metric-institutions').textContent = stress.institution_count;
+  $('metric-defaults').textContent = stress.defaulted_institutions + ' / ' + stress.institution_count;
+  $('metric-defaults-foot').textContent = percent(stress.defaulted_asset_share) + ' of system assets in defaulted institutions';
+  $('metric-loss').textContent = percent(stress.system_loss_to_assets);
+  $('metric-cvar').textContent = percent(mc.cvar_95_system_loss_ratio);
+  $('loss-total-value').textContent = formatMoney(stress.total_system_losses);
+  $('direct-value').textContent = formatMoney(stress.total_direct_losses);
+  $('contagion-value').textContent = formatMoney(stress.total_contagion_losses);
+  const total = stress.total_system_losses || 0;
+  const directShare = total > 0 ? stress.total_direct_losses / total * 100 : 0;
+  const contagionShare = total > 0 ? stress.total_contagion_losses / total * 100 : 0;
+  $('direct-bar').style.width = directShare + '%';
+  $('contagion-bar').style.width = contagionShare + '%';
+  $('loss-insight').textContent = total === 0
+    ? 'No modeled losses occurred under these assumptions. This does not imply that the institutions are risk-free.'
+    : directShare.toFixed(1) + '% of modeled losses are direct; ' + contagionShare.toFixed(1) + '% arise from interbank credit transmission. The deterministic stress test produced ' + stress.contagion_rounds + ' contagion round(s).';
+  $('mean-loss').textContent = percent(mc.mean_system_loss_ratio);
+  $('var-loss').textContent = percent(mc.var_95_system_loss_ratio);
+  $('p99-loss').textContent = percent(mc.p99_system_loss_ratio);
+  $('run-seed').textContent = mc.runs.toLocaleString() + ' runs · Seed ' + mc.seed;
+  $('last-run').textContent = 'Last run: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  renderHistogram(mc.histogram);
+  renderInstitutions(stress.institutions);
+  renderNetwork(basePayload.network, stress.institutions);
+  $('download-report').disabled = false;
+}
+
+function renderHistogram(bins) {
+  const svg = $('distribution-chart');
+  svg.replaceChildren();
+  const width = 640, height = 190, left = 36, right = 12, top = 10, bottom = 26;
+  const plotWidth = width - left - right, plotHeight = height - top - bottom;
+  const maxCount = Math.max(1, ...bins.map((bin) => bin.count));
+  for (let step = 0; step <= 4; step += 1) {
+    const y = top + plotHeight * step / 4;
+    const line = document.createElementNS(svgNS, 'line');
+    line.setAttribute('x1', left); line.setAttribute('x2', width - right);
+    line.setAttribute('y1', y); line.setAttribute('y2', y); line.setAttribute('class', 'chart-grid');
+    svg.append(line);
+  }
+  const slot = plotWidth / bins.length;
+  bins.forEach((bin, index) => {
+    const barHeight = Math.max(1, (bin.count / maxCount) * plotHeight);
+    const rect = document.createElementNS(svgNS, 'rect');
+    rect.setAttribute('x', left + index * slot + 5);
+    rect.setAttribute('y', top + plotHeight - barHeight);
+    rect.setAttribute('width', Math.max(2, slot - 10));
+    rect.setAttribute('height', barHeight);
+    rect.setAttribute('rx', '3'); rect.setAttribute('class', 'chart-bar');
+    const title = document.createElementNS(svgNS, 'title');
+    title.textContent = bin.count + ' runs · ' + percent(bin.lower) + ' to ' + percent(bin.upper);
+    rect.append(title); svg.append(rect);
+  });
+  [0, 2, 4, 6, 8, 10].forEach((index) => {
+    const x = left + plotWidth * index / 10;
+    const label = document.createElementNS(svgNS, 'text');
+    label.setAttribute('x', x); label.setAttribute('y', height - 6);
+    label.setAttribute('text-anchor', index === 0 ? 'start' : index === 10 ? 'end' : 'middle');
+    label.setAttribute('class', 'chart-label');
+    label.textContent = (bins[bins.length - 1].upper * index / 10 * 100).toFixed(1) + '%';
+    svg.append(label);
+  });
+}
+
+function renderInstitutions(institutions) {
+  const body = $('institution-rows');
+  body.replaceChildren();
+  institutions.forEach((institution) => {
+    const row = document.createElement('tr');
+    const values = [institution.name, formatMoney(institution.direct_loss), formatMoney(institution.contagion_loss), formatMoney(institution.remaining_equity)];
+    values.forEach((value) => {
+      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
+    });
+    const statusCell = document.createElement('td');
+    const pill = document.createElement('span');
+    pill.className = 'status-pill ' + (institution.defaulted ? 'status-default' : 'status-healthy');
+    pill.textContent = institution.defaulted ? 'Default · R' + (institution.failure_round ?? 0) : 'Capital positive';
+    statusCell.append(pill); row.append(statusCell); body.append(row);
+  });
+}
+
+function renderNetwork(network, results) {
+  const canvas = $('network-canvas'); canvas.replaceChildren();
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 520 160'); svg.setAttribute('role', 'presentation');
+  const nodes = [
+    { x: 88, y: 81 }, { x: 218, y: 35 }, { x: 350, y: 55 }, { x: 420, y: 124 }, { x: 205, y: 125 }
+  ];
+  const exposures = network.exposures;
+  const maxExposure = Math.max(1, ...exposures.flat());
+  exposures.forEach((row, lender) => row.forEach((value, borrower) => {
+    if (value <= 0 || lender === borrower) return;
+    const line = document.createElementNS(svgNS, 'line');
+    line.setAttribute('x1', nodes[lender].x); line.setAttribute('y1', nodes[lender].y);
+    line.setAttribute('x2', nodes[borrower].x); line.setAttribute('y2', nodes[borrower].y);
+    line.setAttribute('stroke', '#5c9cba'); line.setAttribute('stroke-opacity', String(.2 + .55 * value / maxExposure));
+    line.setAttribute('stroke-width', String(.8 + 2.1 * value / maxExposure));
+    line.setAttribute('marker-end', 'url(#arrow)'); svg.append(line);
+  }));
+  const defs = document.createElementNS(svgNS, 'defs');
+  const marker = document.createElementNS(svgNS, 'marker');
+  marker.setAttribute('id', 'arrow'); marker.setAttribute('viewBox', '0 0 10 10'); marker.setAttribute('refX', '8'); marker.setAttribute('refY', '5');
+  marker.setAttribute('markerWidth', '3'); marker.setAttribute('markerHeight', '3'); marker.setAttribute('orient', 'auto-start-reverse');
+  const arrow = document.createElementNS(svgNS, 'path'); arrow.setAttribute('d', 'M 0 0 L 10 5 L 0 10 z'); arrow.setAttribute('fill', '#75a9c6'); marker.append(arrow); defs.append(marker); svg.prepend(defs);
+  network.banks.forEach((bank, index) => {
+    const failed = results[index] && results[index].defaulted;
+    const circle = document.createElementNS(svgNS, 'circle');
+    circle.setAttribute('cx', nodes[index].x); circle.setAttribute('cy', nodes[index].y); circle.setAttribute('r', '15');
+    circle.setAttribute('fill', failed ? '#4a252f' : '#153e3e');
+    circle.setAttribute('stroke', failed ? '#ff777f' : '#55d4a0'); circle.setAttribute('stroke-width', '1.5'); svg.append(circle);
+    const label = document.createElementNS(svgNS, 'text');
+    label.setAttribute('x', nodes[index].x); label.setAttribute('y', nodes[index].y + 3.5);
+    label.setAttribute('text-anchor', 'middle'); label.setAttribute('fill', '#e6f4ff'); label.setAttribute('font-size', '9');
+    label.setAttribute('font-family', 'Consolas, monospace'); label.textContent = bank.id.replace('bank-', '').toUpperCase(); svg.append(label);
+    const name = document.createElementNS(svgNS, 'text');
+    name.setAttribute('x', nodes[index].x); name.setAttribute('y', nodes[index].y + 29);
+    name.setAttribute('text-anchor', 'middle'); name.setAttribute('fill', '#9cb0c8'); name.setAttribute('font-size', '9');
+    name.textContent = bank.name.replace(' Bank', ''); svg.append(name);
+  });
+  canvas.append(svg);
+}
+
+async function runSimulation() {
+  if (!basePayload) return;
+  const button = $('run-button');
+  button.disabled = true;
+  button.querySelector('span:first-child').textContent = 'Calculating…';
+  setMessage('Calculating deterministic stress outcomes and Monte Carlo distribution…');
+  const payload = structuredClone(basePayload);
+  payload.scenario = readScenario();
+  payload.monte_carlo.runs = Number($('runs').value);
+  try {
+    const response = await fetch('/api/simulate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Simulation request failed.');
+    latestAssumptions = {
+      network: structuredClone(payload.network),
+      scenario: structuredClone(payload.scenario),
+      monte_carlo: structuredClone(payload.monte_carlo)
+    };
+    renderReport(result);
+    setMessage('Completed ' + result.monte_carlo.runs.toLocaleString() + ' seeded simulations. Results are reproducible with seed ' + result.monte_carlo.seed + '.', 'success');
+  } catch (error) {
+    setMessage(error.message || 'Unable to run the simulation. Check the server and input values.', 'error');
+  } finally {
+    button.disabled = false;
+    button.querySelector('span:first-child').textContent = 'Run simulation';
+  }
+}
+
+function downloadReport() {
+  if (!latestReport) return;
+  const blob = new Blob([JSON.stringify({ generated_at: new Date().toISOString(), assumptions: latestAssumptions, report: latestReport }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'stable-risk-report.json';
+  document.body.append(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+}
+
+async function init() {
+  syncOutputs();
+  document.querySelectorAll('input[type=range]').forEach((input) => input.addEventListener('input', () => {
+    syncOutputs();
+    if (['asset-loss', 'funding-outflow', 'recovery-rate', 'haircut'].includes(input.id)) $('preset').value = 'custom';
+    if (latestReport) $('last-run').textContent = 'Assumptions changed · results reflect previous run';
+  }));
+  $('preset').addEventListener('change', (event) => { if (event.target.value !== 'custom') loadPreset(event.target.value); });
+  $('run-button').addEventListener('click', runSimulation);
+  $('reset-button').addEventListener('click', () => { $('preset').value = 'adverse'; $('runs').value = '500'; loadPreset('adverse'); runSimulation(); });
+  $('download-report').addEventListener('click', downloadReport);
+  try {
+    const response = await fetch('/api/demo');
+    if (!response.ok) throw new Error('Dashboard demo data could not be loaded.');
+    basePayload = await response.json();
+    $('metric-institutions').textContent = basePayload.network.banks.length;
+    await runSimulation();
+  } catch (error) {
+    setMessage(error.message || 'Unable to connect to the local simulation service.', 'error');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
