@@ -30,7 +30,7 @@ class SensitivitySurfaceTests(unittest.TestCase):
             ((0.0, 0.0), (0.0, 0.0)),
         )
         result = run_sensitivity_surface(
-            isolated, self.scenario, [0.0, 0.05, 0.10, 0.20], [0.10]
+            isolated, self.scenario, [0.0, 0.05, 0.10, 0.20], [0.10, 0.15]
         )
         losses = [row[0]["system_loss_to_assets"] for row in result["rows"]]
         self.assertEqual(losses, sorted(losses))
@@ -44,7 +44,7 @@ class SensitivitySurfaceTests(unittest.TestCase):
             ((0.0, 0.0), (0.0, 0.0)),
         )
         result = run_sensitivity_surface(
-            isolated, self.scenario, [0.10], [0.0, 0.05, 0.10, 0.20]
+            isolated, self.scenario, [0.10, 0.15], [0.0, 0.05, 0.10, 0.20]
         )
         losses = [cell["system_loss_to_assets"] for cell in result["rows"][0]]
         self.assertEqual(losses, sorted(losses))

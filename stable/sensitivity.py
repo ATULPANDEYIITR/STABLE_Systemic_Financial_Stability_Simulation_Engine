@@ -35,7 +35,7 @@ def run_sensitivity_surface(
     asset_loss_rates: Any,
     funding_outflow_rates: Any,
 ) -> dict:
-    """Evaluate every point in a bounded asset-shock by funding-outflow grid."""
+    """Evaluate every point in a bounded asset-shock × funding-outflow grid."""
     asset_axis = _validated_axis(asset_loss_rates, "asset_loss_rates")
     funding_axis = _validated_axis(funding_outflow_rates, "funding_outflow_rates")
     if len(asset_axis) * len(funding_axis) > 400:

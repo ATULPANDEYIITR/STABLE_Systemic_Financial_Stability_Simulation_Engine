@@ -21,6 +21,7 @@
 - Added network-intelligence and scenario-comparison dashboard panels and exposed `POST /api/compare`.
 - Added a bounded reverse-stress search to find the minimum asset shock for either a target default count or system-loss ratio.
 - Added a two-factor sensitivity engine and dashboard heatmap for asset-price shock and funding-outflow combinations, with per-cell systemic outcomes and grid validation.
+- Corrected contagion loss accounting so already-defaulted lenders still recognize later losses on their remaining counterparty claims without entering the default cascade twice; added matched Python/C++ regression tests.
 - Added deterministic reverse stress bisection for default-count and system-loss thresholds, including explicit unattainable outcomes; exposed `POST /api/reverse-stress` and dashboard controls.
 - Added 38 Python unit/integration tests, GitHub Actions CI, container configuration, `.env.example`, `.gitignore`, `PLAN.md`, `CHANGELOG.md`, and model/API/security/operations documentation.
 - Previous pre-advanced local verification: 22/22 Python tests passed; C++17 Release build succeeded; CTest 1/1 passed; C++ reference executable ran; Node JavaScript syntax check passed; CLI emitted valid JSON for seeded scenarios.

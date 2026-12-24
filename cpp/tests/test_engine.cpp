@@ -52,5 +52,26 @@ int main() {
     const auto backstop_result = stable::run_stress_test(liquidity_banks, no_exposures, backstop);
     require(std::abs(backstop_result.institutions[0].fire_sale_loss - 5.0) < 1e-9, "backstop fire-sale mismatch");
     require(std::abs(backstop_result.institutions[0].liquidity_facility_support - 10.0) < 1e-9, "backstop support mismatch");
+
+    const std::vector<stable::Bank> cascade_banks{
+        {"a", "Initially failed lender", 100.0, 10.0, 10.0, 1.0},
+        {"b", "Intermediate lender", 100.0, 10.0, 10.0, 0.0},
+        {"c", "Initial borrower default", 100.0, 5.0, 10.0, 0.5},
+    };
+    const std::vector<std::vector<double>> cascade_exposures{
+        {0.0, 30.0, 0.0},
+        {0.0, 0.0, 20.0},
+        {0.0, 0.0, 0.0},
+    };
+    const stable::Scenario cascade_scenario{"Multi-round loss recognition", 0.10, 0.0, 0.0, 0.0};
+    const auto cascade_result = stable::run_stress_test(cascade_banks, cascade_exposures, cascade_scenario);
+    require(cascade_result.institutions[0].defaulted, "initial lender should remain defaulted");
+    require(cascade_result.institutions[0].failure_round == 0, "initial lender round mismatch");
+    require(std::abs(cascade_result.institutions[0].contagion_loss - 30.0) < 1e-9,
+            "already-defaulted lender should recognize later counterparty loss");
+    require(cascade_result.institutions[1].failure_round == 1, "intermediate lender round mismatch");
+    require(cascade_result.contagion_rounds == 2, "contagion round count mismatch");
+    require(std::abs(cascade_result.total_system_losses - 65.0) < 1e-9,
+            "multi-round system loss mismatch");
     return 0;
 }

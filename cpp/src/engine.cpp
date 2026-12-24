@@ -139,9 +139,7 @@ Result run_stress_test(
         bool round_has_transmission = false;
 
         for (std::size_t lender = 0; lender < count; ++lender) {
-            if (failed[lender]) {
-                continue;
-            }
+            const bool lender_already_failed = failed[lender];
             double newly_triggered_loss = 0.0;
             for (const auto borrower : wave) {
                 const double gross_exposure = exposures[lender][borrower];
@@ -162,7 +160,7 @@ Result run_stress_test(
                 round_has_transmission = true;
                 contagion[lender] += newly_triggered_loss;
                 equity[lender] -= newly_triggered_loss;
-                if (equity[lender] <= 1e-12) {
+                if (!lender_already_failed && equity[lender] <= 1e-12) {
                     next_wave.push_back(lender);
                 }
             }

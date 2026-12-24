@@ -45,6 +45,34 @@ class StressEngineTests(unittest.TestCase):
         self.assertEqual(creditor.contagion_loss, 20.0)
         self.assertEqual(result.defaulted_institutions, 2)
 
+    def test_failed_lender_still_records_later_counterparty_losses(self):
+        banks = (
+            Bank("a", "Initially failed lender", 100, 10, 10, 1.0),
+            Bank("b", "Intermediate lender", 100, 10, 10, 0.0),
+            Bank("c", "Initial borrower default", 100, 5, 10, 0.5),
+        )
+        network = FinancialNetwork(
+            banks,
+            (
+                (0.0, 30.0, 0.0),
+                (0.0, 0.0, 20.0),
+                (0.0, 0.0, 0.0),
+            ),
+        )
+        result = run_stress_test(
+            network,
+            StressScenario("Multi-round loss recognition", 0.10, 0.0, 0.0, 0.0),
+        )
+        institution_a = next(item for item in result.institutions if item.id == "a")
+        institution_b = next(item for item in result.institutions if item.id == "b")
+        self.assertTrue(institution_a.defaulted)
+        self.assertEqual(institution_a.failure_round, 0)
+        self.assertEqual(institution_a.contagion_loss, 30.0)
+        self.assertTrue(institution_b.defaulted)
+        self.assertEqual(institution_b.failure_round, 1)
+        self.assertEqual(result.contagion_rounds, 2)
+        self.assertEqual(result.total_contagion_losses, 50.0)
+
     def test_fully_recovered_exposure_does_not_transmit_loss(self):
         banks = (Bank("creditor", "Creditor", 100, 10, 20, 0), Bank("borrower", "Borrower", 20, 5, 10, 1))
         network = FinancialNetwork(banks, ((0, 20), (0, 0)))

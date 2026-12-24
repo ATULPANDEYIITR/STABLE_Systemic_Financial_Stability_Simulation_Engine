@@ -10,7 +10,7 @@ STABLE is a local-first financial-system stress-testing workbench. It models bal
 - **Liquidity stress and policy backstops:** estimate funding outflows, liquidity-buffer shortfalls, fire-sale losses, and configurable liquidity-facility coverage.
 - **Bilateral netting:** reduce reciprocal counterparty claims by a transparent effectiveness parameter before contagion losses are applied.
 - **Network intelligence:** calculate weighted PageRank, directed betweenness, in/out degree, exposure concentration HHI, network density, and borrower concentration.
-- **Network contagion:** propagate unrecovered interbank exposures from failed borrowers to their lenders in discrete rounds, without processing the same default twice.
+- **Network contagion:** propagate unrecovered interbank exposures from failed borrowers to their lenders in discrete rounds, without processing the same default twice. Later counterparty losses are still recorded on previously defaulted lenders' remaining claims.
 - **Scenario comparison:** compare two to six scenarios with matched Monte Carlo seeds and deltas against a reference scenario.
 - **Reverse stress testing:** find the minimum asset-price shock that reaches a chosen default-count or system-loss threshold using bounded bisection.
 - **Sensitivity analysis:** calculate a bounded two-dimensional shock surface across asset-price and funding-outflow assumptions, with default and loss outputs for each grid cell.

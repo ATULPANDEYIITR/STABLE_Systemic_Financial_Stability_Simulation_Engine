@@ -112,8 +112,7 @@ def run_stress_test(
         next_wave: set[int] = set()
         round_has_transmission = False
         for lender_index in range(count):
-            if lender_index in failed:
-                continue
+            lender_already_failed = lender_index in failed
             newly_triggered_loss = 0.0
             for borrower_index in current_wave:
                 gross_exposure = network.exposures[lender_index][borrower_index]
@@ -129,7 +128,7 @@ def run_stress_test(
             round_has_transmission = True
             contagion_losses[lender_index] += newly_triggered_loss
             equity[lender_index] -= newly_triggered_loss
-            if equity[lender_index] <= 1e-12:
+            if not lender_already_failed and equity[lender_index] <= 1e-12:
                 next_wave.add(lender_index)
         if round_has_transmission:
             contagion_rounds += 1

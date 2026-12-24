@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Continue recognizing counterparty-asset impairments on previously defaulted lenders in later contagion rounds, while preventing duplicate default events.
+
 ### Added
 
 - Reverse stress testing to locate minimum asset shock thresholds for default-count and system-loss targets.

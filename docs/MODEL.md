@@ -40,7 +40,7 @@ Let eta be netting effectiveness in [0, 1]. The effective claim is:
     X_effective_ij = X_ij - eta * nettable_ij
     contagion_loss_i,k = sum(X_effective_ij * (1 - r) for j in D_k)
 
-where r is the common recovery rate and D_k is the set of newly failed borrowers in round k. This model only offsets reciprocal exposure up to the smaller of the two gross claims; it does not implement legal close-out netting documentation, collateral, or multi-product netting. When eta=0, the engine reproduces gross-exposure contagion. A borrower is processed only in its first default wave, preventing duplicate loss recognition. A lender that crosses the equity threshold joins the next wave.
+where r is the common recovery rate and D_k is the set of newly failed borrowers in round k. This model only offsets reciprocal exposure up to the smaller of the two gross claims; it does not implement legal close-out netting documentation, collateral, or multi-product netting. When eta=0, the engine reproduces gross-exposure contagion. A borrower is processed only in its first default wave, preventing duplicate loss recognition. A lender that crosses the equity threshold joins the next wave only if it has not already defaulted. Previously failed lenders continue to recognize losses on their remaining recorded claims, but they are never added to the default set or counted as a new failure again. This preserves the loss recognition of the full modeled exposure book across later waves.
 
 The reported netting benefit is the reduction in modeled creditor losses relative to gross exposures for the default waves that actually transmit losses.
 
@@ -49,7 +49,7 @@ The reported netting benefit is the reduction in modeled creditor losses relativ
 - Total market losses and fire-sale losses: direct loss components.
 - Gross liquidity shortfall: funding gap before facility coverage.
 - Liquidity-facility support: modeled funding gap covered by the backstop; not an equity grant.
-- Total contagion losses: losses transmitted from defaulted borrowers to surviving lenders.
+- Total contagion losses: losses transmitted from defaulted borrowers to all lenders, including previously failed lenders whose remaining claims are impaired.
 - Netting benefit: reduction in contagion losses attributable to the configured bilateral set-off.
 - System loss / assets: direct plus contagion losses divided by aggregate assets.
 - Capital depletion ratio: total modeled losses divided by aggregate initial equity; not capped at 100%.
@@ -96,7 +96,7 @@ Reverse stress testing searches for the smallest absolute asset-loss rate in [0,
 - `defaulted_institutions >= target_defaulted_institutions`, or
 - `system_loss_to_assets >= target_system_loss_to_assets`.
 
-The bisection search evaluates the configured network and all non-market scenario assumptions unchanged. It is valid for this model because raising the asset-loss rate cannot increase equity or reduce the deterministic modeled loss. Search stops when the shock interval is within the configured tolerance or the iteration limit is reached. The result includes the state immediately below and at the threshold. When the target is not achieved at the maximum shock, the response explicitly returns `attainable: false` and a null threshold.
+The bisection search evaluates the configured network and all non-market scenario assumptions unchanged. It is valid for this model because raising the asset-loss rate cannot increase equity or reduce the deterministic modeled loss; all lender claims continue to recognize impairments in later contagion waves, even after that lender has defaulted. Search stops when the shock interval is within the configured tolerance or the iteration limit is reached. The result includes the state immediately below and at the threshold. When the target is not achieved at the maximum shock, the response explicitly returns `attainable: false` and a null threshold.
 
 This is a model-conditional trigger, not a probability of crisis, a forecast horizon, or a claim about real-world failure likelihood.
 
