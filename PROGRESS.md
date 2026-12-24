@@ -24,7 +24,7 @@
 - Corrected contagion loss accounting so already-defaulted lenders still recognize later losses on their remaining counterparty claims without entering the default cascade twice; added matched Python/C++ regression tests.
 - Added institution-level Monte Carlo probability of default and liquidity shortfall, expected direct/contagion/total loss, and expected remaining equity; exposed metrics in the dashboard table and JSON report.
 - Added deterministic reverse stress bisection for default-count and system-loss thresholds, including explicit unattainable outcomes; exposed `POST /api/reverse-stress` and dashboard controls.
-- Added 38 Python unit/integration tests, GitHub Actions CI, container configuration, `.env.example`, `.gitignore`, `PLAN.md`, `CHANGELOG.md`, and model/API/security/operations documentation.
+- Added 51 Python unit/integration tests, GitHub Actions CI, container configuration, `.env.example`, `.gitignore`, `PLAN.md`, `CHANGELOG.md`, and model/API/security/operations documentation.
 - Previous pre-advanced local verification: 22/22 Python tests passed; C++17 Release build succeeded; CTest 1/1 passed; C++ reference executable ran; Node JavaScript syntax check passed; CLI emitted valid JSON for seeded scenarios.
 - Clean local clone of the prepared source snapshot was also tested earlier: Python suite, CLI smoke, C++ build, and CTest passed.
 - Common credential/private-key pattern scan found no matches. No secrets were committed.
@@ -43,7 +43,14 @@
 - The pre-advanced main commit had a fully green CI run. The advanced-feature commits require their own successful Python and C++ matrix confirmation.
 - CI run `51503211169` for `b2650fe` failed on a stale C++ aggregate initializer and an import-order issue in `tests/test_service.py`. The job logs identified both causes. The C++ engine and tests are being corrected, and the reverse-stress service fixture is being replaced with a valid isolated two-bank network.
 - CI run `51505166175` on `8f21cbdd` completed successfully: Python 3.11, 3.12, and 3.13 each passed Ruff, JavaScript syntax, compilation, tests, CLI smoke, and JSON validation; C++17 Release build, CTest, and reference executable also passed.
-- The institution-level Monte Carlo extension adds two Python tests (51 tests expected in total); its CI result is pending after push.
+- The institution-level Monte Carlo extension adds institution-level PD/liquidity frequency and expected-loss attribution.
+
+## Latest verified CI
+
+- GitHub Actions run `51505680593` on commit `96382786a97cf6e67e248d321e9592acbf42095f` completed with conclusion `success`.
+- Python 3.11, 3.12, and 3.13 each passed Ruff, JavaScript syntax, Python compilation, all 51 unit/integration tests, CLI smoke, and JSON report validation.
+- C++17 Release configure/build, CTest, and the C++ reference executable passed.
+- The run's 51-test output explicitly reports `Ran 51 tests` and `OK`.
 
 ## Validation limits
 
@@ -64,5 +71,5 @@
 
 ## Next steps
 
-1. Verify institution-level Monte Carlo metrics on all Python versions and the C++ reference build.
-2. Continue macro-financial feedback only after documenting additional assumptions and validation requirements.
+1. Preserve the green CI state while extending model scope.
+2. Any future macro-financial feedback or calibration work must introduce explicit equations, data provenance, sensitivity controls, and independent validation rather than silently changing the current baseline mechanics.
