@@ -6,16 +6,35 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Logs
-*.log
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+site-packages/
 
-# Environment files
+# Environment files (keep the documented example)
 .env
 .env.*
+!.env.example
 
-# C/C++
+# Build and packaging
 build/
 cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.egg-info/
+dist/
+
+# C/C++
 *.o
 *.obj
 *.exe
@@ -24,8 +43,6 @@ cmake-build-*/
 *.a
 *.out
 
-# CMake
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
+# Logs and generated reports
+*.log
+stable-risk-report.json
