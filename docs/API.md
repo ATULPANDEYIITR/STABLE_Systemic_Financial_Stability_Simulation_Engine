@@ -2,51 +2,38 @@
 
 The API is served from the same origin as the dashboard. It has no authentication and is intended for local use only.
 
+All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB.
+
 ## GET /api/health
 
 Returns service status and version.
 
 ## GET /api/demo
 
-Returns the synthetic demo network, adverse scenario, and default Monte Carlo configuration. The network is fictional.
+Returns the fictional five-institution demo network, the adverse scenario, and default Monte Carlo settings. The included entities and values are synthetic.
 
 ## POST /api/simulate
 
-Content type: application/json. Request body limit: 1 MB.
+Runs a deterministic stress test and a seeded Monte Carlo distribution for one scenario.
 
 Example request:
 
     {
       "network": {
         "banks": [
-          {
-            "id": "bank-a",
-            "name": "Example Bank A",
-            "total_assets": 100.0,
-            "equity": 10.0,
-            "liquid_assets": 15.0,
-            "market_sensitivity": 1.0
-          },
-          {
-            "id": "bank-b",
-            "name": "Example Bank B",
-            "total_assets": 80.0,
-            "equity": 9.0,
-            "liquid_assets": 12.0,
-            "market_sensitivity": 1.1
-          }
+          {"id": "bank-a", "name": "Example Bank A", "total_assets": 100.0, "equity": 10.0, "liquid_assets": 15.0, "market_sensitivity": 1.0},
+          {"id": "bank-b", "name": "Example Bank B", "total_assets": 80.0, "equity": 9.0, "liquid_assets": 12.0, "market_sensitivity": 1.1}
         ],
-        "exposures": [
-          [0.0, 12.0],
-          [8.0, 0.0]
-        ]
+        "exposures": [[0.0, 12.0], [8.0, 0.0]]
       },
       "scenario": {
         "name": "Adverse",
         "asset_loss_rate": 0.075,
         "funding_outflow_rate": 0.09,
         "recovery_rate": 0.35,
-        "fire_sale_haircut": 0.22
+        "fire_sale_haircut": 0.22,
+        "liquidity_facility_coverage": 0.25,
+        "netting_effectiveness": 0.50
       },
       "monte_carlo": {
         "runs": 500,
@@ -56,15 +43,53 @@ Example request:
       }
     }
 
-The exposures matrix is lender-by-borrower. The response has two top-level objects: stress_test and monte_carlo. See the model documentation for definitions of all result metrics.
+The exposure matrix is lender-by-borrower. Scenario policy fields are optional and default to zero, preserving the behavior of older requests.
 
-### Validation errors
+The response contains:
 
-- 400 invalid_json — request body is not valid UTF-8 JSON.
-- 400 invalid_input — schema, rate, matrix, institution, or numeric validation failed.
-- 413 invalid_body_size — body is larger than 1 MB or has an invalid declared length.
-- 415 unsupported_media_type — request is not application/json.
-- 422 calculation_error — arithmetic calculation failed.
-- 404 not_found — route does not exist.
+- `stress_test`: system and institution-level losses, defaults, liquidity shortfalls, facility support, netting benefit, and contagion rounds.
+- `monte_carlo`: loss distribution, probability of any default, mean loss, 95% VaR, 95% CVaR, 99th percentile, and histogram.
+- `network_analysis`: density, total interbank exposure, borrower concentration, weighted PageRank, directed betweenness, and institution connectivity.
 
-Error responses use a JSON object with error and message fields. Validation occurs before calculations. No input data is written to disk by the server.
+## POST /api/compare
+
+Runs two to six scenarios against the same network. Each scenario is evaluated deterministically and through Monte Carlo. All Monte Carlo runs use the same seed and configuration, providing common random numbers across scenarios.
+
+Example request:
+
+    {
+      "network": {
+        "banks": [
+          {"id": "bank-a", "name": "Example Bank A", "total_assets": 100.0, "equity": 10.0, "liquid_assets": 15.0, "market_sensitivity": 1.0},
+          {"id": "bank-b", "name": "Example Bank B", "total_assets": 80.0, "equity": 9.0, "liquid_assets": 12.0, "market_sensitivity": 1.1}
+        ],
+        "exposures": [[0.0, 12.0], [8.0, 0.0]]
+      },
+      "scenarios": [
+        {"name": "Baseline", "asset_loss_rate": 0.025, "funding_outflow_rate": 0.04, "recovery_rate": 0.50, "fire_sale_haircut": 0.12},
+        {"name": "Adverse", "asset_loss_rate": 0.075, "funding_outflow_rate": 0.09, "recovery_rate": 0.35, "fire_sale_haircut": 0.22},
+        {"name": "Adverse + policy", "asset_loss_rate": 0.075, "funding_outflow_rate": 0.09, "recovery_rate": 0.35, "fire_sale_haircut": 0.22, "liquidity_facility_coverage": 0.60, "netting_effectiveness": 0.50}
+      ],
+      "monte_carlo": {"runs": 500, "seed": 42, "macro_volatility": 0.02, "idiosyncratic_volatility": 0.015}
+    }
+
+The first scenario is the comparison reference. The response includes a compact `comparison` array with default counts, loss ratios, VaR/CVaR, contagion rounds, and deltas to the reference, plus the full deterministic and Monte Carlo result for each scenario. Scenario names must be unique.
+
+## Validation limits
+
+- Network: 2–50 institutions; unique IDs; square finite non-negative exposure matrix; zero self-exposure; lender row exposure no greater than assets.
+- Rates: asset loss and funding outflow 0–0.95; recovery, fire-sale haircut, liquidity-facility coverage, and netting effectiveness 0–1.
+- Monte Carlo: 1–5,000 runs; seed 0–4,294,967,295; macro and idiosyncratic volatility 0–0.25.
+- Scenario comparison: 2–6 scenarios per request.
+- Body size: at most 1 MB.
+
+## Error responses
+
+- 400 `invalid_json` — request body is not valid UTF-8 JSON.
+- 400 `invalid_input` — schema, rate, matrix, institution, or numeric validation failed.
+- 413 `invalid_body_size` — body is larger than 1 MB or has an invalid declared length.
+- 415 `unsupported_media_type` — request is not `application/json`.
+- 422 `calculation_error` — arithmetic calculation failed.
+- 404 `not_found` — route does not exist.
+
+Error responses use a JSON object with `error` and `message` fields. Validation occurs before calculations. Submitted inputs are processed in memory and are not written to disk by the server.

@@ -1,5 +1,6 @@
 #include "stable/engine.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>

@@ -15,7 +15,7 @@ All monetary fields use one consistent unit within a network. STABLE does not as
 
 ## Network exposure matrix
 
-exposures is an N × N matrix. exposures[i][j] is lender i's asset exposure to borrower j. Values must be finite and non-negative. The diagonal must be zero. For each lender, the row sum may not exceed that lender's total assets.
+`exposures` is an N × N matrix. `exposures[i][j]` is lender i's gross asset exposure to borrower j. Values must be finite and non-negative. The diagonal must be zero. For each lender, the row sum may not exceed that lender's total assets.
 
 ## Scenario fields
 
@@ -25,7 +25,9 @@ exposures is an N × N matrix. exposures[i][j] is lender i's asset exposure to b
 | asset_loss_rate | number | Proportional asset-price loss | 0–0.95 |
 | funding_outflow_rate | number | Proportional funding outflow | 0–0.95 |
 | recovery_rate | number | Share of exposure recovered after borrower default | 0–1 |
-| fire_sale_haircut | number | Loss fraction on liquidity shortfall | 0–1 |
+| fire_sale_haircut | number | Loss fraction on uncovered liquidity shortfall | 0–1 |
+| liquidity_facility_coverage | number | Fraction of gross funding shortfall covered by liquidity support | 0–1; default 0 |
+| netting_effectiveness | number | Fraction of reciprocal exposure eligible for modeled set-off | 0–1; default 0 |
 
 ## Monte Carlo configuration
 
@@ -38,6 +40,8 @@ exposures is an N × N matrix. exposures[i][j] is lender i's asset exposure to b
 
 ## Result fields
 
-The deterministic stress_test result includes institution and system loss totals, system loss-to-assets, capital depletion, default counts, defaulted asset share, contagion rounds, and each institution's direct loss, contagion loss, remaining equity, liquidity shortfall, default state, and failure round.
+The deterministic `stress_test` result includes system and institution-level market losses, fire-sale losses, gross and uncovered liquidity shortfalls, facility support, direct and contagion losses, netting benefit, remaining equity, default state, failure round, system loss-to-assets, capital depletion, defaulted asset share, and contagion rounds.
 
-The monte_carlo result includes the run count and seed, probability of at least one default, average default count and defaulted asset share, mean system-loss ratio, 95% VaR, 95% CVaR, 99th percentile, minimum and maximum observed ratios, and ten histogram bins.
+The `monte_carlo` result includes run count and seed, probability of at least one default, average default count and defaulted asset share, mean system-loss ratio, 95% VaR, 95% CVaR, 99th percentile, minimum/maximum observed ratios, and ten histogram bins.
+
+The `network_analysis` result contains network density, edge count, total exposure, average positive exposure, borrower HHI, maximum borrower exposure, and institution-level in/out degree, in/out exposure, concentration HHI, weighted PageRank, incoming exposure share, and directed betweenness centrality.

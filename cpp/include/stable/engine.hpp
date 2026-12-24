@@ -21,14 +21,21 @@ struct Scenario {
     double funding_outflow_rate{};
     double recovery_rate{0.4};
     double fire_sale_haircut{0.2};
+    double liquidity_facility_coverage{0.0};
+    double netting_effectiveness{0.0};
 };
 
 struct InstitutionResult {
     std::string id;
     std::string name;
     double direct_loss{};
+    double market_loss{};
+    double fire_sale_loss{};
+    double liquidity_facility_support{};
     double contagion_loss{};
     double remaining_equity{};
+    double gross_liquidity_shortfall{};
+    double uncovered_liquidity_shortfall{};
     bool defaulted{};
     std::optional<int> failure_round;
 };
@@ -37,6 +44,11 @@ struct Result {
     std::size_t institution_count{};
     std::size_t defaulted_institutions{};
     double total_system_losses{};
+    double total_market_losses{};
+    double total_fire_sale_losses{};
+    double gross_liquidity_shortfall{};
+    double liquidity_facility_support{};
+    double netting_benefit{};
     double system_loss_to_assets{};
     double defaulted_asset_share{};
     int contagion_rounds{};

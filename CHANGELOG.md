@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here.
 
+## [1.1.0] - 2026-12-24
+
+### Added
+
+- Liquidity-facility coverage and reciprocal bilateral-netting effectiveness in Python and C++17 deterministic engines.
+- Institution-level market-loss, fire-sale-loss, liquidity-support, and uncovered-shortfall attribution.
+- Weighted PageRank, directed betweenness, lender/borrower degree, exposure concentration HHI, and network density diagnostics.
+- Scenario comparison API and dashboard using common random numbers for paired Monte Carlo comparisons.
+- Network intelligence and policy-comparison dashboard panels.
+- Additional unit, API, HTTP, network, and C++ policy-intervention tests.
+
+### Changed
+
+- Expanded risk result schemas with policy support and netting benefit fields.
+- Updated model, API, data dictionary, and operational documentation for advanced features.
+
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

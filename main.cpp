@@ -31,7 +31,9 @@ int main() {
                   << std::fixed << std::setprecision(4)
                   << "System loss / assets: " << result.system_loss_to_assets * 100.0 << "%\n"
                   << "Defaulted asset share: " << result.defaulted_asset_share * 100.0 << "%\n"
-                  << "Contagion rounds: " << result.contagion_rounds << "\n";
+                  << "Contagion rounds: " << result.contagion_rounds << "\n"
+                  << "Liquidity facility support: " << result.liquidity_facility_support << "\n"
+                  << "Netting benefit: " << result.netting_benefit << "\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "STABLE simulation error: " << error.what() << '\n';

@@ -2,7 +2,7 @@
 
 ## Current status
 
-**The application is implemented and the final local verification suite passes.** The original source snapshot is preserved on branch `backup-before-agent` at initial commit `4f9c8b1e85050956482e5822314c4b13bce46d75`. Latest pushed source commit is `fc0c491fec8095808ee9b19872ab3d98c1f8ce7b`; a targeted Ruff bootstrap-file configuration is being added after the latest remote CI lint result.
+**The original application is implemented; advanced systemic-risk features are now on the remote main branch and being verified.** The original source snapshot is preserved on branch `backup-before-agent` at initial commit `4f9c8b1e85050956482e5822314c4b13bce46d75`. Latest pushed application commit before the advanced stage was `20be96b565c1c6a5738bae2646d66d05dda681d2`. Advanced feature commits: `427d650` (policy interventions and network diagnostics) and `18b7989` (dashboard and scenario comparison).
 
 ## Completed
 
@@ -15,7 +15,11 @@
 - Implemented a local HTTP API and responsive dashboard with scenario controls, loss attribution, histogram, directional exposure map, institution table, and JSON report export.
 - Made the loss-composition visualization use SVG geometry attributes instead of JavaScript inline styles, compatible with the strict Content Security Policy.
 - Implemented a C++17 deterministic reference engine and CTest coverage.
-- Added 22 Python unit/integration tests, GitHub Actions CI, container configuration, `.env.example`, `.gitignore`, `PLAN.md`, `CHANGELOG.md`, and model/API/security/operations documentation.
+- Added liquidity-facility coverage and bilateral netting effectiveness to both Python and C++ deterministic engines.
+- Added weighted PageRank, directed betweenness, in/out degree, borrower HHI, and network density diagnostics.
+- Added scenario comparison across baseline, adverse, severe, current assumptions, and policy-supported adverse cases using matched random seeds.
+- Added network-intelligence and scenario-comparison dashboard panels and exposed `POST /api/compare`.
+- Added 28 Python unit/integration tests, GitHub Actions CI, container configuration, `.env.example`, `.gitignore`, `PLAN.md`, `CHANGELOG.md`, and model/API/security/operations documentation.
 - Local verification on the current source: 22/22 Python tests passed; C++17 Release build succeeded; CTest 1/1 passed; C++ reference executable ran; Node JavaScript syntax check passed; CLI emitted valid JSON for seeded scenarios.
 - Clean local clone of the prepared source snapshot was also tested earlier: Python suite, CLI smoke, C++ build, and CTest passed.
 - Common credential/private-key pattern scan found no matches. No secrets were committed.
@@ -23,11 +27,14 @@
 
 ## Remote CI status
 
+- CI run `51501482100` for the pre-advanced `20be96b` commit completed successfully.
+- CI run `51502498877` for advanced core commit `427d650` passed its C++17 job; the Python matrix was still queued/in progress at last check.
+- CI run `51502649908` was created for dashboard commit `18b7989`; its full result is pending.
 - CI run `51500476211` on `4eca1dd` failed at Ruff due import ordering, typing/import modernization, and style findings. Its failure is retained in GitHub Actions history.
 - CI run `51500841637` was superseded/cancelled after a Ruff remediation push; its Python lint job exposed optional TRY style rules.
 - CI run `51501061757` was superseded/cancelled after a further lint-scope adjustment.
 - Latest full run `51501207693` on `fc0c491`: C++17 configure/build/CTest/reference job passed; Python 3.12 stopped at one Ruff I001 warning on the small root launcher. Python 3.11/3.13 had been queued or in progress. A narrow per-file exception for that one bootstrap import-order rule is being committed; the main package and tests retain Ruff checks.
-- A fully green remote CI conclusion has not yet been confirmed.
+- The pre-advanced main commit had a fully green CI run. The advanced-feature commits require their own successful Python and C++ matrix confirmation.
 
 ## Validation limits
 
@@ -48,5 +55,5 @@
 
 ## Next steps
 
-1. Verify the latest pushed ref and GitHub Actions result after the per-file Ruff configuration update.
-2. Record the final remote CI state and outstanding limitations.
+1. Verify the advanced-feature Python and C++ CI matrix.
+2. Continue extending empirical calibration, macro-financial feedback, and reverse stress testing only after model assumptions and validation controls are specified.

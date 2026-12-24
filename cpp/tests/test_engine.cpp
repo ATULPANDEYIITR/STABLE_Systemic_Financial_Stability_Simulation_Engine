@@ -32,5 +32,25 @@ int main() {
         rejected = true;
     }
     require(rejected, "invalid scenario was not rejected");
+
+    const std::vector<stable::Bank> policy_banks{
+        {"creditor", "Creditor", 100.0, 25.0, 20.0, 0.0},
+        {"borrower", "Borrower", 20.0, 5.0, 10.0, 1.0},
+    };
+    const std::vector<std::vector<double>> reciprocal_exposures{{0.0, 20.0}, {5.0, 0.0}};
+    const stable::Scenario policy_scenario{"Policy", 0.30, 0.0, 0.0, 0.0, 0.0, 1.0};
+    const auto policy_result = stable::run_stress_test(policy_banks, reciprocal_exposures, policy_scenario);
+    require(std::abs(policy_result.institutions[0].contagion_loss - 15.0) < 1e-9, "netting loss mismatch");
+    require(std::abs(policy_result.netting_benefit - 5.0) < 1e-9, "netting benefit mismatch");
+
+    const std::vector<stable::Bank> liquidity_banks{
+        {"a", "A", 100.0, 20.0, 0.0, 0.0},
+        {"b", "B", 100.0, 20.0, 0.0, 0.0},
+    };
+    const std::vector<std::vector<double>> no_exposures{{0.0, 0.0}, {0.0, 0.0}};
+    const stable::Scenario backstop{"Backstop", 0.0, 0.20, 0.4, 0.50, 0.50, 0.0};
+    const auto backstop_result = stable::run_stress_test(liquidity_banks, no_exposures, backstop);
+    require(std::abs(backstop_result.institutions[0].fire_sale_loss - 5.0) < 1e-9, "backstop fire-sale mismatch");
+    require(std::abs(backstop_result.institutions[0].liquidity_facility_support - 10.0) < 1e-9, "backstop support mismatch");
     return 0;
 }

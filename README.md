@@ -7,8 +7,11 @@ STABLE is a local-first financial-system stress-testing workbench. It models bal
 ## Capabilities
 
 - **Balance-sheet stress:** apply asset-price losses using institution-specific market sensitivities.
-- **Liquidity stress:** estimate funding outflows, liquidity-buffer shortfalls, and fire-sale losses using a configurable haircut.
+- **Liquidity stress and policy backstops:** estimate funding outflows, liquidity-buffer shortfalls, fire-sale losses, and configurable liquidity-facility coverage.
+- **Bilateral netting:** reduce reciprocal counterparty claims by a transparent effectiveness parameter before contagion losses are applied.
+- **Network intelligence:** calculate weighted PageRank, directed betweenness, in/out degree, exposure concentration HHI, network density, and borrower concentration.
 - **Network contagion:** propagate unrecovered interbank exposures from failed borrowers to their lenders in discrete rounds, without processing the same default twice.
+- **Scenario comparison:** compare two to six scenarios with matched Monte Carlo seeds and deltas against a reference scenario.
 - **Monte Carlo analysis:** use a shared macro factor and institution-specific severity factors to produce reproducible loss distributions.
 - **Tail-risk measures:** calculate mean loss ratio, 95% VaR, 95% CVaR, 99th percentile, default probability, and a loss histogram.
 - **Interactive dashboard:** edit stress assumptions, inspect loss attribution and institution-level outcomes, explore the exposure map, and download a JSON report.
@@ -59,7 +62,9 @@ For institution i, the model estimates direct market loss and liquidity-driven f
 
 A_i is total assets, lambda_A is the asset-loss rate, s_i is market sensitivity, lambda_F is the funding-outflow rate, m_i is the Monte Carlo institution multiplier (1 in a deterministic run), Q_i is the liquid-asset buffer, and h is the fire-sale haircut.
 
-A bank defaults when its remaining equity is non-positive. If borrower j defaults, lender i loses the unrecovered portion of its exposure X_ij:
+A liquidity facility covers the configured share of the gross funding shortfall before the fire-sale haircut is applied. Bilateral netting reduces each claim by the configured share of the reciprocal exposure, up to the smaller of the two directions. This is a stylized set-off assumption, not a representation of legal netting agreements.
+
+A bank defaults when its remaining equity is non-positive. If borrower j defaults, lender i loses the unrecovered portion of its effective exposure X_ij:
 
     L_contagion_i,k = sum(X_ij * (1 - r) for j in D_k)
 
@@ -67,11 +72,13 @@ D_k is the set of institutions that defaulted in the current round and r is the 
 
 Monte Carlo draws one common Gaussian macro factor per run and independent institution-level Gaussian severity factors. The macro factor shifts the market-loss assumption; half of that shift is applied to the funding-outflow assumption. The institution factor scales each institution's market and funding shocks. Rates are clipped to the supported range. VaR uses linearly interpolated empirical quantiles; CVaR is the mean of simulated loss ratios at or above the 95th-percentile threshold (ties may make the included tail slightly larger than 5%).
 
+The network intelligence panel reports weighted PageRank, directed betweenness, in/out degree, HHI concentration, and network density. These are structural diagnostics, not a calibrated systemic-risk score. The scenario comparison reuses common random draws across scenarios by holding the Monte Carlo seed and configuration constant.
+
 See docs/MODEL.md for the full methodology and docs/DATA_DICTIONARY.md for input definitions.
 
 ## Dashboard features and API
 
-The dashboard includes a live scenario editor, headline stability metrics, direct-versus-contagion loss attribution, a Monte Carlo histogram, a directional interbank exposure map, and an institution-level impact table. The report export contains the input assumptions and calculated outputs in JSON format.
+The dashboard includes a live scenario editor with liquidity-facility and reciprocal-netting controls, headline stability metrics, market/fire-sale/contagion loss attribution, a Monte Carlo histogram, a directional interbank exposure map, an institution-level impact table, network diagnostics, and a matched-seed scenario comparison. The JSON report export includes the assumptions, simulation results, network diagnostics, and the latest scenario comparison.
 
 The interface is served by the same Python process as the API:
 
@@ -82,7 +89,8 @@ The interface is served by the same Python process as the API:
 | /styles.css | GET | Dashboard stylesheet |
 | /api/health | GET | Health/status check |
 | /api/demo | GET | Synthetic sample network and default assumptions |
-| /api/simulate | POST | Run deterministic and Monte Carlo simulations |
+| /api/simulate | POST | Run deterministic and Monte Carlo simulations with network diagnostics |
+| /api/compare | POST | Compare 2–6 scenarios with matched-seed Monte Carlo results |
 
 See docs/API.md for the JSON request and response format.
 
