@@ -7,6 +7,7 @@ const svgNS = 'http://www.w3.org/2000/svg';
 let basePayload = null;
 let latestReport = null;
 let latestAssumptions = null;
+let latestComparison = null;
 
 const presets = {
   baseline: { name: 'Baseline', asset_loss_rate: 0.025, funding_outflow_rate: 0.04, recovery_rate: 0.50, fire_sale_haircut: 0.12 },
@@ -27,7 +28,9 @@ function readScenario() {
     asset_loss_rate: Number($('asset-loss').value) / 100,
     funding_outflow_rate: Number($('funding-outflow').value) / 100,
     recovery_rate: Number($('recovery-rate').value) / 100,
-    fire_sale_haircut: Number($('haircut').value) / 100
+    fire_sale_haircut: Number($('haircut').value) / 100,
+    liquidity_facility_coverage: Number($('facility-coverage').value) / 100,
+    netting_effectiveness: Number($('netting-effectiveness').value) / 100
   };
 }
 
@@ -36,6 +39,8 @@ function syncOutputs() {
   $('funding-outflow-value').textContent = Number($('funding-outflow').value).toFixed(1) + '%';
   $('recovery-rate-value').textContent = Number($('recovery-rate').value).toFixed(1) + '%';
   $('haircut-value').textContent = Number($('haircut').value).toFixed(1) + '%';
+  $('facility-coverage-value').textContent = Number($('facility-coverage').value).toFixed(0) + '%';
+  $('netting-effectiveness-value').textContent = Number($('netting-effectiveness').value).toFixed(0) + '%';
   $('runs-value').textContent = $('runs').value + ' runs';
 }
 
@@ -46,6 +51,8 @@ function loadPreset(name) {
   $('funding-outflow').value = scenario.funding_outflow_rate * 100;
   $('recovery-rate').value = scenario.recovery_rate * 100;
   $('haircut').value = scenario.fire_sale_haircut * 100;
+  $('facility-coverage').value = 0;
+  $('netting-effectiveness').value = 0;
   syncOutputs();
 }
 
@@ -80,6 +87,7 @@ function renderReport(report) {
   renderHistogram(mc.histogram);
   renderInstitutions(stress.institutions);
   renderNetwork(basePayload.network, stress.institutions);
+  renderNetworkDiagnostics(report.network_analysis);
   $('download-report').disabled = false;
 }
 
@@ -208,9 +216,129 @@ async function runSimulation() {
   }
 }
 
-function downloadReport() {
+
+function renderNetworkDiagnostics(analysis) {
+  if (!analysis) return;
+  const network = analysis.network;
+  $('network-density').textContent = percent(network.density);
+  $('network-total-exposure').textContent = formatMoney(network.total_interbank_exposure);
+  $('network-hhi').textContent = Number(network.borrower_concentration_hhi).toFixed(3);
+  $('network-edges').textContent = network.directed_edges;
+  const body = $('network-ranked-rows');
+  body.replaceChildren();
+  analysis.institutions.slice(0, 8).forEach((institution) => {
+    const row = document.createElement('tr');
+    const values = [
+      institution.name,
+      formatMoney(institution.incoming_exposure),
+      Number(institution.pagerank).toFixed(4),
+      Number(institution.betweenness_centrality).toFixed(4),
+      String(institution.in_degree)
+    ];
+    values.forEach((value) => {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    });
+    body.append(row);
+  });
+}
+
+function renderComparison(report) {
+  latestComparison = report;
+  const panel = $('scenario-comparison');
+  panel.hidden = false;
+  $('comparison-meta').textContent =
+    report.monte_carlo.runs.toLocaleString() + ' matched Monte Carlo runs · seed ' +
+    report.monte_carlo.seed + ' · reference: ' + report.reference_scenario;
+  const body = $('comparison-rows');
+  body.replaceChildren();
+  report.comparison.forEach((item, index) => {
+    const row = document.createElement('tr');
+    const delta = item.delta_loss_to_reference;
+    const values = [
+      item.scenario,
+      item.defaulted_institutions,
+      percent(item.system_loss_to_assets),
+      percent(item.var_95_system_loss_ratio),
+      percent(item.cvar_95_system_loss_ratio),
+      (delta > 0 ? '+' : '') + (delta * 100).toFixed(2) + ' pp'
+    ];
+    values.forEach((value, cellIndex) => {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      if (index === 0) cell.className = 'comparison-reference';
+      if (cellIndex === 5 && delta > 0) cell.className = 'comparison-negative';
+      if (cellIndex === 5 && delta < 0) cell.className = 'comparison-positive';
+      row.append(cell);
+    });
+    body.append(row);
+  });
+}
+
+async function runComparison() {
+  if (!basePayload) return;
+  const button = $('compare-button');
+  button.disabled = true;
+  button.textContent = 'Comparing scenarios…';
+  setMessage('Running matched-seed scenario comparison. This is separate from the active single-scenario result.');
+  const current = readScenario();
+  current.name = 'Current assumptions';
+  const policy = {
+    ...presets.adverse,
+    name: 'Adverse + policy package',
+    liquidity_facility_coverage: 0.60,
+    netting_effectiveness: 0.50
+  };
+  const scenarios = [
+    { ...presets.baseline, liquidity_facility_coverage: 0, netting_effectiveness: 0 },
+    { ...presets.adverse, liquidity_facility_coverage: 0, netting_effectiveness: 0 },
+    { ...presets.severe, liquidity_facility_coverage: 0, netting_effectiveness: 0 },
+    current,
+    policy
+  ];
+  const unique = new Map(scenarios.map((scenario) => [scenario.name, scenario]));
+  const payload = {
+    network: structuredClone(basePayload.network),
+    scenarios: Array.from(unique.values()),
+    monte_carlo: {
+      runs: Math.min(Number($('runs').value), 750),
+      seed: Number(basePayload.monte_carlo.seed),
+      macro_volatility: Number(basePayload.monte_carlo.macro_volatility),
+      idiosyncratic_volatility: Number(basePayload.monte_carlo.idiosyncratic_volatility)
+    }
+  };
+  try {
+    const response = await fetch('/api/compare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Scenario comparison failed.');
+    renderComparison(result);
+    setMessage('Compared ' + result.comparison.length + ' scenarios with ' +
+      result.monte_carlo.runs.toLocaleString() + ' matched Monte Carlo runs per scenario.', 'success');
+    panelScrollToComparison();
+  } catch (error) {
+    setMessage(error.message || 'Unable to compare scenarios.', 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = '⇄ Compare scenarios and policy package';
+  }
+}
+
+function panelScrollToComparison() {
+  $('scenario-comparison').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+\nfunction downloadReport() {
   if (!latestReport) return;
-  const blob = new Blob([JSON.stringify({ generated_at: new Date().toISOString(), assumptions: latestAssumptions, report: latestReport }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({
+    generated_at: new Date().toISOString(),
+    assumptions: latestAssumptions,
+    report: latestReport,
+    scenario_comparison: latestComparison
+  }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'stable-risk-report.json';
   document.body.append(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
@@ -220,12 +348,21 @@ async function init() {
   syncOutputs();
   document.querySelectorAll('input[type=range]').forEach((input) => input.addEventListener('input', () => {
     syncOutputs();
-    if (['asset-loss', 'funding-outflow', 'recovery-rate', 'haircut'].includes(input.id)) $('preset').value = 'custom';
+    if (['asset-loss', 'funding-outflow', 'recovery-rate', 'haircut', 'facility-coverage', 'netting-effectiveness'].includes(input.id)) $('preset').value = 'custom';
     if (latestReport) $('last-run').textContent = 'Assumptions changed · results reflect previous run';
   }));
   $('preset').addEventListener('change', (event) => { if (event.target.value !== 'custom') loadPreset(event.target.value); });
   $('run-button').addEventListener('click', runSimulation);
-  $('reset-button').addEventListener('click', () => { $('preset').value = 'adverse'; $('runs').value = '500'; loadPreset('adverse'); runSimulation(); });
+  $('compare-button').addEventListener('click', runComparison);
+  $('reset-button').addEventListener('click', () => {
+    $('preset').value = 'adverse';
+    $('runs').value = '500';
+    $('facility-coverage').value = '0';
+    $('netting-effectiveness').value = '0';
+    loadPreset('adverse');
+    syncOutputs();
+    runSimulation();
+  });
   $('download-report').addEventListener('click', downloadReport);
   try {
     const response = await fetch('/api/demo');

@@ -22,6 +22,8 @@
         <a class="nav-item" href="#scenario"><span class="nav-icon">⌁</span> Stress scenarios</a>
         <a class="nav-item" href="#network"><span class="nav-icon">◎</span> Exposure network</a>
         <a class="nav-item" href="#distribution"><span class="nav-icon">▥</span> Monte Carlo</a>
+        <a class="nav-item" href="#network-intelligence"><span class="nav-icon">⌘</span> Network intelligence</a>
+        <a class="nav-item" href="#scenario-comparison"><span class="nav-icon">⇄</span> Scenario comparison</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="side-status"><span class="status-dot"></span><span><strong>Engine online</strong><small>Local simulation runtime</small></span></div>
@@ -72,8 +74,12 @@
           <div class="range-control"><div class="range-header"><label for="recovery-rate">Counterparty recovery</label><output id="recovery-rate-value" for="recovery-rate">35.0%</output></div><input id="recovery-rate" type="range" min="0" max="100" step="1" value="35"><div class="range-scale"><span>0% · No recovery</span><span>100% · Full</span></div></div>
           <div class="range-control"><div class="range-header"><label for="haircut">Fire-sale haircut</label><output id="haircut-value" for="haircut">22.0%</output></div><input id="haircut" type="range" min="0" max="70" step="1" value="22"><div class="range-scale"><span>0% · No haircut</span><span>70% · Extreme</span></div></div>
           <div class="control-divider"></div>
+          <div class="range-control"><div class="range-header"><label for="facility-coverage">Liquidity facility coverage</label><output id="facility-coverage-value" for="facility-coverage">0%</output></div><input id="facility-coverage" type="range" min="0" max="100" step="5" value="0"><div class="range-scale"><span>0% · No facility</span><span>100% · Full gap</span></div></div>
+          <div class="range-control"><div class="range-header"><label for="netting-effectiveness">Bilateral netting effectiveness</label><output id="netting-effectiveness-value" for="netting-effectiveness">0%</output></div><input id="netting-effectiveness" type="range" min="0" max="100" step="5" value="0"><div class="range-scale"><span>0% · Gross claims</span><span>100% · Full set-off</span></div></div>
+          <div class="control-divider"></div>
           <div class="range-control compact-range"><div class="range-header"><label for="runs">Monte Carlo simulations</label><output id="runs-value" for="runs">500 runs</output></div><input id="runs" type="range" min="100" max="2000" step="100" value="500"><div class="range-scale"><span>100</span><span>2,000</span></div></div>
           <div class="button-row"><button class="button button-secondary" id="reset-button" type="button">Reset assumptions</button><button class="button button-primary" id="run-button" type="button"><span>Run simulation</span><span aria-hidden="true">↗</span></button></div>
+          <button class="button button-compare" id="compare-button" type="button">⇄ <span>Compare scenarios and policy package</span></button>
           <p class="form-message" id="form-message" role="status" aria-live="polite">Ready. Run the model to calculate stress outcomes.</p>
         </article>
 
@@ -111,6 +117,35 @@
         </article>
       </section>
 
+
+      <section class="advanced-grid">
+        <article class="panel intelligence-panel" id="network-intelligence">
+          <div class="panel-heading"><div><div class="section-kicker">07 / SYSTEMIC STRUCTURE</div><h2>Network intelligence</h2></div><span class="panel-index">GRAPH METRICS</span></div>
+          <p class="panel-description">Weighted PageRank, directed betweenness, and exposure concentration identify structurally important nodes without collapsing them into a single opaque score.</p>
+          <div class="network-metric-grid">
+            <div><span>Network density</span><strong id="network-density">—</strong></div>
+            <div><span>Total interbank exposure</span><strong id="network-total-exposure">—</strong></div>
+            <div><span>Borrower concentration (HHI)</span><strong id="network-hhi">—</strong></div>
+            <div><span>Directed links</span><strong id="network-edges">—</strong></div>
+          </div>
+          <div class="table-scroll">
+            <table><thead><tr><th>Borrower / institution</th><th>Incoming exposure</th><th>PageRank</th><th>Betweenness</th><th>In-degree</th></tr></thead>
+              <tbody id="network-ranked-rows"><tr><td colspan="5" class="empty-cell">Network diagnostics will appear after the first simulation.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="table-note">PageRank follows lender → borrower edges. Betweenness measures directed shortest-path brokerage.</div>
+        </article>
+        <article class="panel comparison-panel" id="scenario-comparison" hidden>
+          <div class="panel-heading"><div><div class="section-kicker">08 / POLICY & SCENARIO ANALYSIS</div><h2>Comparative stress outcomes</h2></div><span class="panel-index">MATCHED RUNS</span></div>
+          <p class="panel-description" id="comparison-meta">Compare baseline, adverse, severe, current assumptions, and a policy-supported adverse scenario using common random numbers.</p>
+          <div class="table-scroll">
+            <table><thead><tr><th>Scenario</th><th>Defaults</th><th>Loss / assets</th><th>95% VaR</th><th>95% CVaR</th><th>Δ loss</th></tr></thead>
+              <tbody id="comparison-rows"><tr><td colspan="6" class="empty-cell">Run a comparison to inspect scenario deltas.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="table-note">Delta columns are measured against the first (baseline) comparison scenario. Identical random seeds support paired scenario comparisons.</div>
+        </article>
+      </section>
       <footer class="footer"><div><strong>STABLE</strong> · Systemic Financial Stability Simulation Engine</div><div>Transparent assumptions <span>·</span> Reproducible runs <span>·</span> Synthetic demo data</div></footer>
     </main>
   </div>

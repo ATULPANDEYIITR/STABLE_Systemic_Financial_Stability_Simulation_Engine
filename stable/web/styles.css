@@ -4,3 +4,18 @@
 @media(max-width:900px){.sidebar{width:65px;padding:22px 10px}.brand{padding:3px 7px 35px}.brand-copy,.workspace-label,.nav-item:not(.active)::after,.nav-item:not(.active){font-size:0}.brand-mark{height:29px;width:29px}.nav-item{justify-content:center;padding:12px 4px;font-size:0}.nav-icon{font-size:18px}.nav-item.active{font-size:0}.sidebar-bottom{display:none}.main-content{margin-left:65px}.hero-visual{opacity:.55;position:absolute;right:-25px}.hero-section>div:first-child{position:relative;z-index:1}.workspace-grid{grid-template-columns:1fr}.analysis-column{grid-template-columns:1fr 1fr;grid-template-rows:auto}.bottom-grid{grid-template-columns:1fr}.metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.main-content{padding:0 14px 18px}.topbar{height:58px}.environment-pill{font-size:8px}.hero-section{min-height:245px;padding:32px 5px}.hero-visual{right:-105px;opacity:.35}h1{font-size:36px;letter-spacing:-1.8px}.hero-copy{font-size:12px;max-width:330px}.section-heading{align-items:flex-start;gap:12px;flex-direction:column}.section-actions{width:100%;justify-content:space-between}.data-caption{font-size:8px}.metrics-grid{gap:8px}.metric-card{padding:13px;min-height:106px}.metric-value{font-size:24px}.metric-top{font-size:10px}.workspace-grid,.bottom-grid{gap:10px;margin-top:10px}.panel{padding:15px}.analysis-column{grid-template-columns:1fr}.button-row{flex-direction:column}.button{min-height:40px}.distribution-stats{gap:5px}.distribution-stats strong{font-size:14px}.footer{flex-direction:column;gap:5px}.breadcrumb{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Advanced systemic-risk analytics */
+.button-compare{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;margin-top:9px;padding:10px 12px;background:rgba(89,151,183,.13);border:1px solid rgba(93,215,220,.24);color:#aee9ed;font-size:11px}
+.advanced-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px;margin-top:15px;align-items:start}
+.network-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0 5px}
+.network-metric-grid>div{background:rgba(35,57,80,.45);border:1px solid rgba(167,190,220,.09);border-radius:7px;padding:10px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.network-metric-grid span{font-size:9px;color:#8ea2bc}
+.network-metric-grid strong{font:600 15px var(--display);color:#e2effb;overflow-wrap:anywhere}
+.intelligence-panel table td,.comparison-panel table td{font-variant-numeric:tabular-nums}
+.comparison-reference{color:#a6dfe3!important}
+.comparison-negative{color:#ff9b9b!important}
+.comparison-positive{color:#82e2b6!important}
+#scenario-comparison[hidden]{display:none}
+@media(max-width:1100px){.advanced-grid{grid-template-columns:1fr}.network-metric-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){.network-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.advanced-grid{gap:10px;margin-top:10px}}
