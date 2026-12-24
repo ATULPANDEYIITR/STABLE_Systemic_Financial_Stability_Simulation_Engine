@@ -23,6 +23,20 @@ class ServerIntegrationTests(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=2)
 
+    def test_dashboard_uses_external_assets_compatible_with_csp(self):
+        with urlopen(self.base_url, timeout=2) as response:
+            html = response.read().decode("utf-8")
+            self.assertIn('<link rel="stylesheet" href="/styles.css">', html)
+            self.assertIn('<script src="/app.js" defer></script>', html)
+            self.assertNotIn("<style", html)
+            self.assertNotIn("<script>", html)
+
+    def test_dashboard_assets_are_served(self):
+        for path, expected_type in (("/app.js", "text/javascript"), ("/styles.css", "text/css")):
+            with urlopen(self.base_url + path, timeout=2) as response:
+                self.assertIn(expected_type, response.headers["Content-Type"])
+                self.assertGreater(len(response.read()), 100)
+
     def test_health_endpoint(self):
         with urlopen(f"{self.base_url}/api/health", timeout=2) as response:
             payload = json.loads(response.read())

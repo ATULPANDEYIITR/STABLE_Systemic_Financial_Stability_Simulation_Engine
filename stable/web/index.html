@@ -82,7 +82,7 @@
             <div class="panel-heading"><div><div class="section-kicker">03 / LOSS ATTRIBUTION</div><h2>Where losses originate</h2></div><span class="panel-index">OUTPUT 01</span></div>
             <p class="panel-description">Loss decomposition separates the initial balance-sheet shock from losses transmitted through counterparties.</p>
             <div class="loss-total"><span>Total modeled loss</span><strong id="loss-total-value">—</strong></div>
-            <div class="loss-stack" aria-label="Direct and contagion loss composition"><div class="loss-direct" id="direct-bar"></div><div class="loss-contagion" id="contagion-bar"></div></div>
+            <svg class="loss-stack" id="loss-stack" viewBox="0 0 100 12" preserveAspectRatio="none" role="img" aria-label="Direct and contagion loss composition"><rect class="loss-direct" id="direct-bar" x="0" y="0" width="0" height="12"></rect><rect class="loss-contagion" id="contagion-bar" x="0" y="0" width="0" height="12"></rect></svg>
             <div class="legend-row"><span><i class="legend-dot direct-dot"></i>Direct losses <strong id="direct-value">—</strong></span><span><i class="legend-dot contagion-dot"></i>Contagion losses <strong id="contagion-value">—</strong></span></div>
             <div class="insight-line"><span class="insight-icon">i</span><p id="loss-insight">Run a simulation to see the loss channels and their relative contribution.</p></div>
           </article>

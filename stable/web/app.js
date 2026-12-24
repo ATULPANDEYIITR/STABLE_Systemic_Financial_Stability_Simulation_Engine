@@ -66,8 +66,9 @@ function renderReport(report) {
   const total = stress.total_system_losses || 0;
   const directShare = total > 0 ? stress.total_direct_losses / total * 100 : 0;
   const contagionShare = total > 0 ? stress.total_contagion_losses / total * 100 : 0;
-  $('direct-bar').style.width = directShare + '%';
-  $('contagion-bar').style.width = contagionShare + '%';
+  $('direct-bar').setAttribute('width', String(directShare));
+  $('contagion-bar').setAttribute('x', String(directShare));
+  $('contagion-bar').setAttribute('width', String(contagionShare));
   $('loss-insight').textContent = total === 0
     ? 'No modeled losses occurred under these assumptions. This does not imply that the institutions are risk-free.'
     : directShare.toFixed(1) + '% of modeled losses are direct; ' + contagionShare.toFixed(1) + '% arise from interbank credit transmission. The deterministic stress test produced ' + stress.contagion_rounds + ' contagion round(s).';
