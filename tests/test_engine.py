@@ -107,6 +107,30 @@ class StressEngineTests(unittest.TestCase):
         self.assertEqual(len(first["histogram"]), 10)
         self.assertGreaterEqual(first["cvar_95_system_loss_ratio"], first["var_95_system_loss_ratio"])
 
+    def test_monte_carlo_reports_institution_default_probability_and_expected_loss(self):
+        banks = (
+            Bank("fragile", "Fragile Bank", 100.0, 10.0, 20.0, 1.0),
+            Bank("resilient", "Resilient Bank", 100.0, 10.0, 20.0, 0.0),
+        )
+        network = FinancialNetwork(banks, ((0.0, 0.0), (0.0, 0.0)))
+        result = run_monte_carlo(
+            network,
+            StressScenario("Institution PD", 0.10, 0.0, 0.4, 0.2),
+            MonteCarloConfig(
+                runs=10,
+                seed=17,
+                macro_volatility=0.0,
+                idiosyncratic_volatility=0.0,
+            ),
+        )
+        metrics = {item["id"]: item for item in result["institution_metrics"]}
+        self.assertEqual(metrics["fragile"]["probability_of_default"], 1.0)
+        self.assertEqual(metrics["resilient"]["probability_of_default"], 0.0)
+        self.assertEqual(metrics["fragile"]["expected_direct_loss"], 10.0)
+        self.assertEqual(metrics["fragile"]["expected_total_loss"], 10.0)
+        self.assertEqual(metrics["resilient"]["expected_total_loss"], 0.0)
+        self.assertEqual(metrics["fragile"]["probability_of_liquidity_shortfall"], 0.0)
+
     def test_liquidity_facility_reduces_fire_sale_loss(self):
         banks = (Bank("a", "A", 100, 20, 0), Bank("b", "B", 100, 20, 0))
         network = FinancialNetwork(banks, ((0, 0), (0, 0)))

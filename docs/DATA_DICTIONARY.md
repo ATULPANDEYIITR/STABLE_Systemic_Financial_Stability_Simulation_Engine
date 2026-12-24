@@ -42,6 +42,6 @@ All monetary fields use one consistent unit within a network. STABLE does not as
 
 The deterministic `stress_test` result includes system and institution-level market losses, fire-sale losses, gross and uncovered liquidity shortfalls, facility support, direct and contagion losses, netting benefit, remaining equity, default state, failure round, system loss-to-assets, capital depletion, defaulted asset share, and contagion rounds.
 
-The `monte_carlo` result includes run count and seed, probability of at least one default, average default count and defaulted asset share, mean system-loss ratio, 95% VaR, 95% CVaR, 99th percentile, minimum/maximum observed ratios, and ten histogram bins.
+The `monte_carlo` result includes run count and seed, probability of at least one default, average default count and defaulted asset share, mean system-loss ratio, 95% VaR, 95% CVaR, 99th percentile, minimum/maximum observed ratios, ten histogram bins, and `institution_metrics`. Each institution record reports empirical probability of default, probability of liquidity shortfall, expected direct loss, expected contagion loss, expected total loss, and expected remaining equity over all Monte Carlo runs.
 
 The `network_analysis` result contains network density, edge count, total exposure, average positive exposure, borrower HHI, maximum borrower exposure, and institution-level in/out degree, in/out exposure, concentration HHI, weighted PageRank, incoming exposure share, and directed betweenness centrality.

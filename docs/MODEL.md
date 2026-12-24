@@ -78,6 +78,12 @@ Each run draws a common Gaussian macro factor and institution-specific Gaussian 
 
 Scenario comparison uses the same seed, number of runs, and volatility assumptions for each scenario. This common-random-number design reuses the same sequence of macro and institution draws across scenarios, reducing simulation noise in pairwise differences. The first scenario is the comparison reference. It does not remove all Monte Carlo estimation error.
 
+## Institution-level Monte Carlo metrics
+
+For each institution, the Monte Carlo engine accumulates default events, liquidity-shortfall events, direct losses, contagion losses, and remaining equity across all configured runs. It reports empirical default and liquidity-shortfall frequencies and arithmetic mean loss/equity values. These frequencies are conditional on the configured synthetic scenario distribution and run count; they are not calibrated real-world default probabilities or forecasts.
+
+Institution metrics are sorted by empirical default frequency and then expected total modeled loss. No combined opaque risk score is calculated.
+
 ## VaR and CVaR
 
 95% VaR is the linearly interpolated empirical 95th percentile of simulated system-loss-to-assets ratios. 95% CVaR is the arithmetic mean of all observations at or above the VaR threshold. With discrete outcomes or tied values, the tail average may contain more than 5% of observations.

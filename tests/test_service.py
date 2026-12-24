@@ -26,6 +26,19 @@ class ServiceTests(unittest.TestCase):
             places=8,
         )
 
+    def test_simulation_includes_institution_monte_carlo_metrics(self):
+        payload = demo_payload()
+        payload["monte_carlo"]["runs"] = 12
+        report = run_payload(payload)
+        metrics = report["monte_carlo"]["institution_metrics"]
+        self.assertEqual(len(metrics), len(payload["network"]["banks"]))
+        for metric in metrics:
+            self.assertIn("probability_of_default", metric)
+            self.assertIn("probability_of_liquidity_shortfall", metric)
+            self.assertIn("expected_total_loss", metric)
+            self.assertGreaterEqual(metric["probability_of_default"], 0.0)
+            self.assertLessEqual(metric["probability_of_default"], 1.0)
+
     def test_scenario_comparison_uses_matched_seed(self):
         payload = demo_payload()
         payload["scenarios"] = [

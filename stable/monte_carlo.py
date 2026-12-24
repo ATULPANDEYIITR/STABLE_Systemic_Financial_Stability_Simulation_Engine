@@ -37,6 +37,17 @@ def run_monte_carlo(
     loss_ratios: list[float] = []
     default_counts: list[int] = []
     defaulted_asset_shares: list[float] = []
+    institution_accumulators = {
+        bank.id: {
+            "name": bank.name,
+            "defaults": 0,
+            "liquidity_shortfalls": 0,
+            "direct_loss": 0.0,
+            "contagion_loss": 0.0,
+            "remaining_equity": 0.0,
+        }
+        for bank in network.banks
+    }
 
     for _ in range(config.runs):
         macro = rng.gauss(0.0, config.macro_volatility)
@@ -54,6 +65,42 @@ def run_monte_carlo(
         loss_ratios.append(result.system_loss_to_assets)
         default_counts.append(result.defaulted_institutions)
         defaulted_asset_shares.append(result.defaulted_asset_share)
+        for institution in result.institutions:
+            accumulator = institution_accumulators[institution.id]
+            accumulator["defaults"] += int(institution.defaulted)
+            accumulator["liquidity_shortfalls"] += int(institution.liquidity_shortfall > 0.0)
+            accumulator["direct_loss"] += institution.direct_loss
+            accumulator["contagion_loss"] += institution.contagion_loss
+            accumulator["remaining_equity"] += institution.remaining_equity
+
+    institution_metrics = []
+    for bank in network.banks:
+        accumulator = institution_accumulators[bank.id]
+        expected_direct = accumulator["direct_loss"] / config.runs
+        expected_contagion = accumulator["contagion_loss"] / config.runs
+        institution_metrics.append(
+            {
+                "id": bank.id,
+                "name": accumulator["name"],
+                "probability_of_default": round(accumulator["defaults"] / config.runs, 6),
+                "probability_of_liquidity_shortfall": round(
+                    accumulator["liquidity_shortfalls"] / config.runs, 6
+                ),
+                "expected_direct_loss": round(expected_direct, 8),
+                "expected_contagion_loss": round(expected_contagion, 8),
+                "expected_total_loss": round(expected_direct + expected_contagion, 8),
+                "expected_remaining_equity": round(
+                    accumulator["remaining_equity"] / config.runs, 8
+                ),
+            }
+        )
+    institution_metrics.sort(
+        key=lambda item: (
+            item["probability_of_default"],
+            item["expected_total_loss"],
+        ),
+        reverse=True,
+    )
 
     var_95 = _percentile(loss_ratios, 0.95)
     tail = [value for value in loss_ratios if value >= var_95]
@@ -81,4 +128,5 @@ def run_monte_carlo(
         "minimum_system_loss_ratio": round(min(loss_ratios), 8),
         "maximum_system_loss_ratio": round(max(loss_ratios), 8),
         "histogram": histogram,
+        "institution_metrics": institution_metrics,
     }

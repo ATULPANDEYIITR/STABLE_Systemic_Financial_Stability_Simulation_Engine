@@ -14,7 +14,7 @@ STABLE is a local-first financial-system stress-testing workbench. It models bal
 - **Scenario comparison:** compare two to six scenarios with matched Monte Carlo seeds and deltas against a reference scenario.
 - **Reverse stress testing:** find the minimum asset-price shock that reaches a chosen default-count or system-loss threshold using bounded bisection.
 - **Sensitivity analysis:** calculate a bounded two-dimensional shock surface across asset-price and funding-outflow assumptions, with default and loss outputs for each grid cell.
-- **Monte Carlo analysis:** use a shared macro factor and institution-specific severity factors to produce reproducible loss distributions.
+- **Monte Carlo analysis:** use a shared macro factor and institution-specific severity factors to produce reproducible loss distributions, including institution-level empirical default probabilities, liquidity-shortfall probabilities, and expected-loss attribution.
 - **Tail-risk measures:** calculate mean loss ratio, 95% VaR, 95% CVaR, 99th percentile, default probability, and a loss histogram.
 - **Interactive dashboard:** edit stress assumptions, inspect loss attribution and institution-level outcomes, explore the exposure map, and download a JSON report.
 - **Two implementations:** Python is the complete application and API; a C++17 deterministic reference engine provides a native build and test target.
@@ -59,28 +59,33 @@ Supported scenario presets are baseline, adverse, and severe. Monte Carlo runs a
 
 For institution i, the model estimates direct market loss and liquidity-driven fire-sale loss:
 
-    L_direct_i = A_i * lambda_A * s_i * m_i
-                 + h * max(0, A_i * lambda_F * m_i - Q_i)
+    market_loss_i       = A_i * lambda_A * s_i * m_i
+    gross_shortfall_i   = max(0, A_i * lambda_F * m_i - Q_i)
+    facility_support_i  = c * gross_shortfall_i
+    fire_sale_loss_i    = h * (gross_shortfall_i - facility_support_i)
+    L_direct_i          = market_loss_i + fire_sale_loss_i
 
-A_i is total assets, lambda_A is the asset-loss rate, s_i is market sensitivity, lambda_F is the funding-outflow rate, m_i is the Monte Carlo institution multiplier (1 in a deterministic run), Q_i is the liquid-asset buffer, and h is the fire-sale haircut.
+A_i is total assets, lambda_A is the asset-loss rate, s_i is market sensitivity, lambda_F is the funding-outflow rate, m_i is the Monte Carlo institution multiplier (1 in a deterministic run), Q_i is the liquid-asset buffer, h is the fire-sale haircut, and c is the liquidity-facility coverage fraction.
 
-A liquidity facility covers the configured share of the gross funding shortfall before the fire-sale haircut is applied. Bilateral netting reduces each claim by the configured share of the reciprocal exposure, up to the smaller of the two directions. This is a stylized set-off assumption, not a representation of legal netting agreements.
+A liquidity facility covers the configured share of the gross funding shortfall before the fire-sale haircut is applied. Bilateral netting reduces each claim by the configured fraction eta of the reciprocal exposure, capped at the smaller claim:
 
-A bank defaults when its remaining equity is non-positive. If borrower j defaults, lender i loses the unrecovered portion of its effective exposure X_ij:
+    X_effective_ij = X_ij - eta * min(X_ij, X_ji)
 
-    L_contagion_i,k = sum(X_ij * (1 - r) for j in D_k)
+When borrower j defaults, lender i recognizes the unrecovered loss on that effective exposure:
 
-D_k is the set of institutions that defaulted in the current round and r is the assumed recovery rate. New failures are added to the next round. The exposure convention is **rows = lenders, columns = borrowers**.
+    L_contagion_i,k = sum(X_effective_ij * (1 - r) for j in D_k)
+
+D_k is the set of institutions newly defaulting in the current round and r is the assumed recovery rate. New failures are added to the next round; previously failed lenders still recognize later losses on remaining claims but are not counted as new failures again. The exposure convention is **rows = lenders, columns = borrowers**.
 
 Monte Carlo draws one common Gaussian macro factor per run and independent institution-level Gaussian severity factors. The macro factor shifts the market-loss assumption; half of that shift is applied to the funding-outflow assumption. The institution factor scales each institution's market and funding shocks. Rates are clipped to the supported range. VaR uses linearly interpolated empirical quantiles; CVaR is the mean of simulated loss ratios at or above the 95th-percentile threshold (ties may make the included tail slightly larger than 5%).
 
-The network intelligence panel reports weighted PageRank, directed betweenness, in/out degree, HHI concentration, and network density. These are structural diagnostics, not a calibrated systemic-risk score. The scenario comparison reuses common random draws across scenarios by holding the Monte Carlo seed and configuration constant. Reverse stress search varies asset-loss severity while holding the rest of the current scenario assumptions fixed, and reports unattainable targets explicitly.
+The network intelligence panel reports weighted PageRank, directed betweenness, in/out degree, HHI concentration, and network density. These are structural diagnostics, not a calibrated systemic-risk score. Scenario comparison reuses common random draws across scenarios by holding the Monte Carlo seed and configuration constant. Reverse stress search varies asset-loss severity while holding the rest of the current scenario assumptions fixed, and reports unattainable targets explicitly. Institution-level Monte Carlo default and liquidity-shortfall probabilities are empirical frequencies under the selected synthetic scenario distribution; expected losses are simulation averages, not calibrated real-world estimates.
 
 See docs/MODEL.md for the full methodology and docs/DATA_DICTIONARY.md for input definitions.
 
 ## Dashboard features and API
 
-The dashboard includes a live scenario editor with liquidity-facility and reciprocal-netting controls, headline stability metrics, market/fire-sale/contagion loss attribution, a Monte Carlo histogram, a directional interbank exposure map, an institution-level impact table, network diagnostics, matched-seed scenario comparison, and reverse stress testing. The JSON report export includes the assumptions, simulation results, network diagnostics, the latest scenario comparison, reverse-stress results, and the latest sensitivity surface.
+The dashboard includes a live scenario editor with liquidity-facility and reciprocal-netting controls, headline stability metrics, market/fire-sale/contagion loss attribution, a Monte Carlo histogram, a directional interbank exposure map, institution-level deterministic impact and Monte Carlo default/expected-loss metrics, network diagnostics, matched-seed scenario comparison, reverse stress testing, and a two-factor sensitivity heatmap. The JSON report export includes the assumptions, simulation results, network diagnostics, institution-level Monte Carlo metrics, the latest scenario comparison, reverse-stress results, and the latest sensitivity surface.
 
 The interface is served by the same Python process as the API:
 
@@ -169,6 +174,9 @@ The container listens on port 8765 internally; Compose publishes it only on 127.
     │   ├── engine.py
     │   ├── models.py
     │   ├── monte_carlo.py
+    │   ├── network_analysis.py
+    │   ├── reverse_stress.py
+    │   ├── sensitivity.py
     │   ├── scenarios.py
     │   ├── server.py
     │   └── service.py

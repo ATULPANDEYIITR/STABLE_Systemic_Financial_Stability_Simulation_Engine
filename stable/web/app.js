@@ -87,7 +87,7 @@ function renderReport(report) {
   $('run-seed').textContent = mc.runs.toLocaleString() + ' runs · Seed ' + mc.seed;
   $('last-run').textContent = 'Last run: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   renderHistogram(mc.histogram);
-  renderInstitutions(stress.institutions);
+  renderInstitutions(stress.institutions, mc.institution_metrics);
   renderNetwork(basePayload.network, stress.institutions);
   renderNetworkDiagnostics(report.network_analysis);
   $('download-report').disabled = false;
@@ -130,20 +130,33 @@ function renderHistogram(bins) {
   });
 }
 
-function renderInstitutions(institutions) {
+function renderInstitutions(institutions, metrics) {
   const body = $('institution-rows');
   body.replaceChildren();
+  const metricById = new Map((metrics || []).map((metric) => [metric.id, metric]));
   institutions.forEach((institution) => {
     const row = document.createElement('tr');
-    const values = [institution.name, formatMoney(institution.direct_loss), formatMoney(institution.contagion_loss), formatMoney(institution.remaining_equity)];
+    const metric = metricById.get(institution.id);
+    const values = [
+      institution.name,
+      formatMoney(institution.direct_loss),
+      formatMoney(institution.contagion_loss),
+      formatMoney(institution.remaining_equity),
+      metric ? percent(metric.probability_of_default) : '—',
+      metric ? formatMoney(metric.expected_total_loss) : '—'
+    ];
     values.forEach((value) => {
-      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
     });
     const statusCell = document.createElement('td');
     const pill = document.createElement('span');
     pill.className = 'status-pill ' + (institution.defaulted ? 'status-default' : 'status-healthy');
     pill.textContent = institution.defaulted ? 'Default · R' + (institution.failure_round ?? 0) : 'Capital positive';
-    statusCell.append(pill); row.append(statusCell); body.append(row);
+    statusCell.append(pill);
+    row.append(statusCell);
+    body.append(row);
   });
 }
 

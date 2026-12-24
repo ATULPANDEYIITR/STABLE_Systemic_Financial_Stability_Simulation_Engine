@@ -48,7 +48,7 @@ The exposure matrix is lender-by-borrower. Scenario policy fields are optional a
 The response contains:
 
 - `stress_test`: system and institution-level losses, defaults, liquidity shortfalls, facility support, netting benefit, and contagion rounds.
-- `monte_carlo`: loss distribution, probability of any default, mean loss, 95% VaR, 95% CVaR, 99th percentile, and histogram.
+- `monte_carlo`: loss distribution, probability of any default, mean loss, 95% VaR, 95% CVaR, 99th percentile, histogram, and per-institution default/liquidity probabilities plus expected loss/equity metrics.
 - `network_analysis`: density, total interbank exposure, borrower concentration, weighted PageRank, directed betweenness, and institution connectivity.
 
 ## POST /api/compare

@@ -10,6 +10,8 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Institution-level Monte Carlo probability of default and liquidity-shortfall estimates, expected direct/contagion/total loss, and expected remaining equity.
+- Institution-level risk metrics in the dashboard table and exported JSON report.
 - Reverse stress testing to locate minimum asset shock thresholds for default-count and system-loss targets.
 - Two-factor deterministic sensitivity surfaces across asset-price and funding-outflow shocks, including a dashboard heatmap.
 - Dashboard controls and results for reverse stress analysis.

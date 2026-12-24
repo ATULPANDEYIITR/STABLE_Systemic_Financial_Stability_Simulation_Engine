@@ -2,7 +2,7 @@
 
 ## Current status
 
-**The original application is implemented; advanced systemic-risk features are now on the remote main branch and being verified.** The original source snapshot is preserved on branch `backup-before-agent` at initial commit `4f9c8b1e85050956482e5822314c4b13bce46d75`. Latest pushed application commit before the advanced stage was `20be96b565c1c6a5738bae2646d66d05dda681d2`. Advanced feature commits: `427d650` (policy interventions and network diagnostics), `18b7989` (dashboard and scenario comparison), and `a314632` (C++ parity and methodology documentation). Reverse stress testing and the advanced dashboard are pushed in commit `b2650fe4cca5a752b66b7d049ff1e7ef45810321`.
+**The advanced systemic-risk application is implemented on the remote main branch. The full Python/C++ CI matrix passed on commit `8f21cbdd`; institution-level Monte Carlo metrics are included in the current feature changeset.** The original source snapshot is preserved on branch `backup-before-agent` at initial commit `4f9c8b1e85050956482e5822314c4b13bce46d75`. Latest pushed application commit before the advanced stage was `20be96b565c1c6a5738bae2646d66d05dda681d2`. Advanced feature commits: `427d650` (policy interventions and network diagnostics), `18b7989` (dashboard and scenario comparison), and `a314632` (C++ parity and methodology documentation). Reverse stress testing and the advanced dashboard are pushed in commit `b2650fe4cca5a752b66b7d049ff1e7ef45810321`.
 
 ## Completed
 
@@ -22,6 +22,7 @@
 - Added a bounded reverse-stress search to find the minimum asset shock for either a target default count or system-loss ratio.
 - Added a two-factor sensitivity engine and dashboard heatmap for asset-price shock and funding-outflow combinations, with per-cell systemic outcomes and grid validation.
 - Corrected contagion loss accounting so already-defaulted lenders still recognize later losses on their remaining counterparty claims without entering the default cascade twice; added matched Python/C++ regression tests.
+- Added institution-level Monte Carlo probability of default and liquidity shortfall, expected direct/contagion/total loss, and expected remaining equity; exposed metrics in the dashboard table and JSON report.
 - Added deterministic reverse stress bisection for default-count and system-loss thresholds, including explicit unattainable outcomes; exposed `POST /api/reverse-stress` and dashboard controls.
 - Added 38 Python unit/integration tests, GitHub Actions CI, container configuration, `.env.example`, `.gitignore`, `PLAN.md`, `CHANGELOG.md`, and model/API/security/operations documentation.
 - Previous pre-advanced local verification: 22/22 Python tests passed; C++17 Release build succeeded; CTest 1/1 passed; C++ reference executable ran; Node JavaScript syntax check passed; CLI emitted valid JSON for seeded scenarios.
@@ -41,7 +42,8 @@
 - Latest full run `51501207693` on `fc0c491`: C++17 configure/build/CTest/reference job passed; Python 3.12 stopped at one Ruff I001 warning on the small root launcher. Python 3.11/3.13 had been queued or in progress. A narrow per-file exception for that one bootstrap import-order rule is being committed; the main package and tests retain Ruff checks.
 - The pre-advanced main commit had a fully green CI run. The advanced-feature commits require their own successful Python and C++ matrix confirmation.
 - CI run `51503211169` for `b2650fe` failed on a stale C++ aggregate initializer and an import-order issue in `tests/test_service.py`. The job logs identified both causes. The C++ engine and tests are being corrected, and the reverse-stress service fixture is being replaced with a valid isolated two-bank network.
-- The advanced suite currently contains 38 Python test methods; the previous 22-test verification predates these additions and must not be reused as evidence for the current head.
+- CI run `51505166175` on `8f21cbdd` completed successfully: Python 3.11, 3.12, and 3.13 each passed Ruff, JavaScript syntax, compilation, tests, CLI smoke, and JSON validation; C++17 Release build, CTest, and reference executable also passed.
+- The institution-level Monte Carlo extension adds two Python tests (51 tests expected in total); its CI result is pending after push.
 
 ## Validation limits
 
@@ -62,6 +64,5 @@
 
 ## Next steps
 
-1. Fix and rerun the advanced CI checks, then verify the full Python suite on all supported versions.
-2. Add deterministic sensitivity surfaces for asset-price and funding shocks.
-3. Continue macro-financial feedback only after documenting the additional assumptions.
+1. Verify institution-level Monte Carlo metrics on all Python versions and the C++ reference build.
+2. Continue macro-financial feedback only after documenting additional assumptions and validation requirements.
