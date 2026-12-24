@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Reverse stress testing to locate minimum asset shock thresholds for default-count and system-loss targets.
+- Dashboard controls and results for reverse stress analysis.
+- API, model, and validation coverage for attainable and unattainable reverse-stress targets.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

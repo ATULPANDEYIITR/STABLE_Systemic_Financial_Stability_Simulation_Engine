@@ -87,3 +87,15 @@ Scenario comparison uses the same seed, number of runs, and volatility assumptio
 The bundled network is synthetic. Its assumptions are not derived from named institutions, supervisory returns, or market data. The engine excludes asset-level portfolios, nonlinear market impact, collateral and contractual netting, derivatives, central counterparties, dynamic deleveraging, behavioral responses, resolution actions, public support, cross-border legal constraints, and sovereign/non-bank feedback. It is not a substitute for independent model validation, fit-for-purpose data, calibration, sensitivity analysis, or expert domain review.
 
 Outputs must not be interpreted as forecasts, regulatory capital calculations, investment advice, or an assessment of any real institution.
+
+
+## Reverse stress testing
+
+Reverse stress testing searches for the smallest absolute asset-loss rate in [0, max_asset_loss_rate] that reaches one selected deterministic condition:
+
+- `defaulted_institutions >= target_defaulted_institutions`, or
+- `system_loss_to_assets >= target_system_loss_to_assets`.
+
+The bisection search evaluates the configured network and all non-market scenario assumptions unchanged. It is valid for this model because raising the asset-loss rate cannot increase equity or reduce the deterministic modeled loss. Search stops when the shock interval is within the configured tolerance or the iteration limit is reached. The result includes the state immediately below and at the threshold. When the target is not achieved at the maximum shock, the response explicitly returns `attainable: false` and a null threshold.
+
+This is a model-conditional trigger, not a probability of crisis, a forecast horizon, or a claim about real-world failure likelihood.

@@ -24,6 +24,7 @@
         <a class="nav-item" href="#distribution"><span class="nav-icon">▥</span> Monte Carlo</a>
         <a class="nav-item" href="#network-intelligence"><span class="nav-icon">⌘</span> Network intelligence</a>
         <a class="nav-item" href="#scenario-comparison"><span class="nav-icon">⇄</span> Scenario comparison</a>
+        <a class="nav-item" href="#reverse-stress"><span class="nav-icon">⌖</span> Reverse stress</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="side-status"><span class="status-dot"></span><span><strong>Engine online</strong><small>Local simulation runtime</small></span></div>
@@ -144,6 +145,36 @@
             </table>
           </div>
           <div class="table-note">Delta columns are measured against the first (baseline) comparison scenario. Identical random seeds support paired scenario comparisons.</div>
+        </article>
+      </section>
+
+      <section class="advanced-grid">
+        <article class="panel reverse-panel" id="reverse-stress">
+          <div class="panel-heading"><div><div class="section-kicker">09 / REVERSE STRESS TESTING</div><h2>Find the trigger threshold</h2></div><span class="panel-index">BISECTION SEARCH</span></div>
+          <p class="panel-description">Search for the minimum asset-price shock that reaches a default-count or system-loss target while holding the other assumptions fixed.</p>
+          <div class="reverse-form">
+            <div class="reverse-field">
+              <label for="reverse-target-type">Target condition</label>
+              <select id="reverse-target-type">
+                <option value="defaulted_institutions">Institution defaults</option>
+                <option value="system_loss_to_assets">System loss / assets</option>
+              </select>
+            </div>
+            <div class="reverse-field">
+              <label for="reverse-target-value">Target value</label>
+              <input id="reverse-target-value" type="number" min="1" max="50" step="1" value="1">
+              <span class="reverse-help" id="reverse-target-help">Number of institutions that default.</span>
+            </div>
+            <div class="reverse-field">
+              <label for="reverse-max-shock">Maximum asset shock (%)</label>
+              <input id="reverse-max-shock" type="number" min="1" max="95" step="1" value="95">
+            </div>
+          </div>
+          <button class="button button-primary reverse-button" id="reverse-button" type="button"><span>Find minimum shock</span><span aria-hidden="true">↗</span></button>
+          <div class="reverse-result" id="reverse-result" role="status" aria-live="polite">
+            Reverse stress results will show the threshold, search tolerance, and outcomes immediately below and at the threshold.
+          </div>
+          <div class="table-note">Uses deterministic bisection over asset-loss rates from 0% to the configured maximum. If the target is not reached, the result is marked unattainable.</div>
         </article>
       </section>
       <footer class="footer"><div><strong>STABLE</strong> · Systemic Financial Stability Simulation Engine</div><div>Transparent assumptions <span>·</span> Reproducible runs <span>·</span> Synthetic demo data</div></footer>

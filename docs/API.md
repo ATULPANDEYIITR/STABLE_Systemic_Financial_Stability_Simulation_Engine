@@ -75,6 +75,41 @@ Example request:
 
 The first scenario is the comparison reference. The response includes a compact `comparison` array with default counts, loss ratios, VaR/CVaR, contagion rounds, and deltas to the reference, plus the full deterministic and Monte Carlo result for each scenario. Scenario names must be unique.
 
+## POST /api/reverse-stress
+
+Finds the minimum asset-price shock required to reach exactly one selected deterministic target: a default count or a system-loss-to-assets ratio.
+
+Example request:
+
+    {
+      "network": {
+        "banks": [
+          {"id": "bank-a", "name": "Example Bank A", "total_assets": 100.0, "equity": 10.0, "liquid_assets": 15.0, "market_sensitivity": 1.0},
+          {"id": "bank-b", "name": "Example Bank B", "total_assets": 80.0, "equity": 9.0, "liquid_assets": 12.0, "market_sensitivity": 1.1}
+        ],
+        "exposures": [[0.0, 12.0], [8.0, 0.0]]
+      },
+      "scenario": {
+        "name": "Reverse adverse",
+        "asset_loss_rate": 0.075,
+        "funding_outflow_rate": 0.09,
+        "recovery_rate": 0.35,
+        "fire_sale_haircut": 0.22,
+        "liquidity_facility_coverage": 0.25,
+        "netting_effectiveness": 0.50
+      },
+      "target": {"defaulted_institutions": 2},
+      "search": {
+        "max_asset_loss_rate": 0.95,
+        "tolerance": 0.0001,
+        "max_iterations": 40
+      }
+    }
+
+Use exactly one target field: `defaulted_institutions` (integer from 1 to the network size) or `system_loss_to_assets` (positive ratio up to 10). Search settings are optional and default to a maximum asset shock of 0.95, tolerance 0.0001, and 40 iterations. The search varies only `asset_loss_rate`; all other scenario settings and the network are held fixed.
+
+The response reports `attainable`, the threshold asset-loss rate (or null when unattainable), iteration count, target, and full deterministic outcomes immediately below and at the threshold. An unattainable target is a valid result, not an API error.
+
 ## Validation limits
 
 - Network: 2–50 institutions; unique IDs; square finite non-negative exposure matrix; zero self-exposure; lender row exposure no greater than assets.

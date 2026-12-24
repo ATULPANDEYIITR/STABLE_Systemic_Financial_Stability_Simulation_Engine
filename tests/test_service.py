@@ -1,6 +1,6 @@
 import unittest
 
-from stable.service import compare_payload, demo_payload, run_payload
+from stable.service import compare_payload, demo_payload, reverse_stress_payload, run_payload
 
 
 class ServiceTests(unittest.TestCase):
@@ -43,6 +43,24 @@ class ServiceTests(unittest.TestCase):
         payload["scenarios"] = [payload["scenario"], payload["scenario"]]
         with self.assertRaisesRegex(ValueError, "unique"):
             compare_payload(payload)
+
+    def test_reverse_stress_service_finds_target(self):
+        payload = demo_payload()
+        payload["scenario"] = {
+            "name": "Reverse stress baseline",
+            "asset_loss_rate": 0.0,
+            "funding_outflow_rate": 0.0,
+            "recovery_rate": 0.4,
+            "fire_sale_haircut": 0.2,
+        }
+        payload["network"]["banks"][0]["market_sensitivity"] = 0.0
+        payload["network"]["banks"][0]["equity"] = 1.0
+        payload["network"]["banks"][0]["total_assets"] = 120.0
+        payload["network"]["banks"][1]["market_sensitivity"] = 0.0
+        payload["target"] = {"defaulted_institutions": 1}
+        result = reverse_stress_payload(payload)
+        self.assertTrue(result["reverse_stress"]["attainable"])
+        self.assertEqual(result["reverse_stress"]["target"]["defaulted_institutions"], 1)
 
     def test_invalid_network_type_is_rejected(self):
         with self.assertRaisesRegex(TypeError, "network must be an object"):

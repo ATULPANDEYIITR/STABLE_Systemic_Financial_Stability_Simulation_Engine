@@ -87,6 +87,28 @@ class ServerIntegrationTests(unittest.TestCase):
             self.assertEqual(len(result["comparison"]), 2)
             self.assertTrue(result["monte_carlo"]["common_random_numbers"])
 
+    def test_reverse_stress_endpoint(self):
+        payload = demo_payload()
+        payload["scenario"] = {
+            "name": "HTTP reverse stress",
+            "asset_loss_rate": 0.0,
+            "funding_outflow_rate": 0.0,
+            "recovery_rate": 0.4,
+            "fire_sale_haircut": 0.2,
+        }
+        payload["target"] = {"defaulted_institutions": 1}
+        request = Request(
+            f"{self.base_url}/api/reverse-stress",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=5) as response:
+            result = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertIn("reverse_stress", result)
+            self.assertIn("attainable", result["reverse_stress"])
+
     def test_wrong_content_type_is_rejected(self):
         request = Request(
             f"{self.base_url}/api/simulate", data=b"{}",

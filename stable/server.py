@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from .service import compare_payload, demo_payload, run_payload
+from .service import compare_payload, demo_payload, reverse_stress_payload, run_payload
 
 WEB_ROOT = Path(__file__).with_name("web")
 MAX_BODY_BYTES = 1_000_000
@@ -64,7 +64,7 @@ class StableRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path not in {"/api/simulate", "/api/compare"}:
+        if path not in {"/api/simulate", "/api/compare", "/api/reverse-stress"}:
             self._json(404, {"error": "not_found", "message": "The requested resource was not found."})
             return
         media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -81,7 +81,12 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         try:
             raw = self.rfile.read(length)
             payload = json.loads(raw.decode("utf-8"))
-            result = compare_payload(payload) if path == "/api/compare" else run_payload(payload)
+            if path == "/api/compare":
+                result = compare_payload(payload)
+            elif path == "/api/reverse-stress":
+                result = reverse_stress_payload(payload)
+            else:
+                result = run_payload(payload)
         except (UnicodeDecodeError, json.JSONDecodeError):
             self._json(400, {"error": "invalid_json", "message": "Request body must be valid UTF-8 JSON."})
             return

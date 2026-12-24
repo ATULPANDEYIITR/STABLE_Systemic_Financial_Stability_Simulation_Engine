@@ -6,6 +6,7 @@ from .engine import run_stress_test
 from .models import Bank, FinancialNetwork, MonteCarloConfig, StressScenario
 from .monte_carlo import run_monte_carlo
 from .network_analysis import analyze_network
+from .reverse_stress import run_reverse_stress
 from .scenarios import demo_network, scenario_presets
 
 
@@ -155,3 +156,32 @@ def compare_payload(payload: dict) -> dict:
         "comparison": comparison,
         "results": results,
     }
+
+
+def reverse_stress_payload(payload: dict) -> dict:
+    """Run a bisection search for the minimum shock that reaches a target."""
+    if not isinstance(payload, dict):
+        raise TypeError("reverse-stress request must be a JSON object")
+    network = _parse_network(payload.get("network"))
+    raw_scenario = payload.get("scenario")
+    if not isinstance(raw_scenario, dict):
+        raise TypeError("scenario must be an object")
+    scenario = StressScenario(**raw_scenario)
+    raw_target = payload.get("target")
+    if not isinstance(raw_target, dict):
+        raise TypeError("target must be an object")
+    if len(raw_target) != 1:
+        raise ValueError("target must contain exactly one target field")
+    raw_search = payload.get("search", {})
+    if not isinstance(raw_search, dict):
+        raise TypeError("search must be an object")
+    result = run_reverse_stress(
+        network,
+        scenario,
+        target_defaulted_institutions=raw_target.get("defaulted_institutions"),
+        target_system_loss_to_assets=raw_target.get("system_loss_to_assets"),
+        max_asset_loss_rate=raw_search.get("max_asset_loss_rate", 0.95),
+        tolerance=raw_search.get("tolerance", 0.0001),
+        max_iterations=raw_search.get("max_iterations", 40),
+    )
+    return {"scenario": scenario.name, "reverse_stress": result}

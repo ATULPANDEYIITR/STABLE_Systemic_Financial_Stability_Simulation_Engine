@@ -10,7 +10,9 @@
 - [x] Add liquidity-facility coverage and reciprocal bilateral netting controls to both deterministic engines.
 - [x] Add network diagnostics: PageRank, directed betweenness, degree, density, and concentration HHI.
 - [x] Add matched-seed scenario comparison API and dashboard.
+- [x] Add reverse stress testing for default-count and system-loss thresholds.
 - [x] Provide Python and C++17 entry points with automated tests for policy interventions.
+- [x] Document reverse-stress monotonicity assumptions, tolerance, and unattainable targets.
 - [x] Document model mechanics, limitations, setup, API, configuration, and deployment.
 - [x] Add CI configuration for Python linting/testing and C++ build/tests.
 - [x] Add container deployment configuration with least-privilege defaults.
@@ -27,7 +29,7 @@
 3. Uncertainty and risk metrics — add seeded Monte Carlo, percentile, VaR, and CVaR outputs.
 4. Product interface — deliver a local dashboard, server-side validation, API error handling, and report export.
 5. Engineering quality — add Python/C++ tests, CI, security headers, container hardening, and documentation.
-6. Advanced systemic analysis — add policy backstops, reciprocal netting, network centrality, and matched-seed scenario comparisons.
+6. Advanced systemic analysis — add policy backstops, reciprocal netting, network centrality, matched-seed scenario comparisons, and reverse stress testing.
 7. Release verification — verify remote CI, then tag/release where the available GitHub write interface permits.
 
 ## Prioritization decisions

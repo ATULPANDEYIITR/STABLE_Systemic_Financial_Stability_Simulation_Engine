@@ -8,6 +8,7 @@ let basePayload = null;
 let latestReport = null;
 let latestAssumptions = null;
 let latestComparison = null;
+let latestReverseStress = null;
 
 const presets = {
   baseline: { name: 'Baseline', asset_loss_rate: 0.025, funding_outflow_rate: 0.04, recovery_rate: 0.50, fire_sale_haircut: 0.12 },
@@ -331,13 +332,90 @@ async function runComparison() {
 function panelScrollToComparison() {
   $('scenario-comparison').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
-\nfunction downloadReport() {
+\n
+function renderReverseStress(response, assumptions) {
+  latestReverseStress = { assumptions, response };
+  const result = response.reverse_stress;
+  const targetLabel = result.target.defaulted_institutions !== undefined
+    ? result.target.defaulted_institutions + ' institution default(s)'
+    : percent(result.target.system_loss_to_assets) + ' system loss / assets';
+  const container = $('reverse-result');
+  container.replaceChildren();
+  const title = document.createElement('strong');
+  const detail = document.createElement('p');
+  if (result.attainable) {
+    title.textContent = 'Minimum asset shock: ' + percent(result.threshold_asset_loss_rate);
+    detail.textContent = 'Target: ' + targetLabel + '. Search iterations: ' + result.iterations +
+      '. Immediately below the threshold: ' + result.below_threshold.defaulted_institutions +
+      ' default(s), ' + percent(result.below_threshold.system_loss_to_assets) +
+      ' loss / assets. At threshold: ' + result.at_threshold.defaulted_institutions +
+      ' default(s), ' + percent(result.at_threshold.system_loss_to_assets) + ' loss / assets.';
+  } else {
+    title.textContent = 'Target not attainable within the search range';
+    detail.textContent = 'Target: ' + targetLabel + '. At the maximum tested asset shock of ' +
+      percent(result.maximum_asset_loss_rate_tested) + ', the model reaches ' +
+      result.at_threshold.defaulted_institutions + ' default(s) and ' +
+      percent(result.at_threshold.system_loss_to_assets) + ' system loss / assets.';
+  }
+  container.append(title, detail);
+  container.classList.toggle('reverse-unattainable', !result.attainable);
+}
+
+async function runReverseStress() {
+  if (!basePayload) return;
+  const button = $('reverse-button');
+  button.disabled = true;
+  button.querySelector('span:first-child').textContent = 'Searching…';
+  const targetType = $('reverse-target-type').value;
+  const inputValue = Number($('reverse-target-value').value);
+  const maximum = Number($('reverse-max-shock').value) / 100;
+  if (!Number.isFinite(inputValue) || !Number.isFinite(maximum)) {
+    setMessage('Enter valid numeric reverse-stress inputs.', 'error');
+    button.disabled = false;
+    button.querySelector('span:first-child').textContent = 'Find minimum shock';
+    return;
+  }
+  const target = targetType === 'defaulted_institutions'
+    ? { defaulted_institutions: Math.floor(inputValue) }
+    : { system_loss_to_assets: inputValue / 100 };
+  const payload = {
+    network: structuredClone(basePayload.network),
+    scenario: readScenario(),
+    target,
+    search: { max_asset_loss_rate: maximum, tolerance: 0.0001, max_iterations: 40 }
+  };
+  setMessage('Searching for the minimum asset shock that reaches the selected target…');
+  try {
+    const response = await fetch('/api/reverse-stress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Reverse stress search failed.');
+    renderReverseStress(result, payload);
+    setMessage(
+      result.reverse_stress.attainable
+        ? 'Reverse stress threshold found.'
+        : 'The selected target is not attainable within the configured maximum shock.',
+      result.reverse_stress.attainable ? 'success' : 'error'
+    );
+  } catch (error) {
+    setMessage(error.message || 'Unable to run reverse stress testing.', 'error');
+  } finally {
+    button.disabled = false;
+    button.querySelector('span:first-child').textContent = 'Find minimum shock';
+  }
+}
+
+function downloadReport() {
   if (!latestReport) return;
   const blob = new Blob([JSON.stringify({
     generated_at: new Date().toISOString(),
     assumptions: latestAssumptions,
     report: latestReport,
-    scenario_comparison: latestComparison
+    scenario_comparison: latestComparison,
+    reverse_stress: latestReverseStress
   }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'stable-risk-report.json';
@@ -354,6 +432,17 @@ async function init() {
   $('preset').addEventListener('change', (event) => { if (event.target.value !== 'custom') loadPreset(event.target.value); });
   $('run-button').addEventListener('click', runSimulation);
   $('compare-button').addEventListener('click', runComparison);
+  $('reverse-button').addEventListener('click', runReverseStress);
+  $('reverse-target-type').addEventListener('change', () => {
+    const lossTarget = $('reverse-target-type').value === 'system_loss_to_assets';
+    $('reverse-target-value').min = lossTarget ? '0.01' : '1';
+    $('reverse-target-value').max = lossTarget ? '1000' : String(basePayload?.network?.banks?.length || 50);
+    $('reverse-target-value').step = lossTarget ? '0.5' : '1';
+    $('reverse-target-value').value = lossTarget ? '10' : '1';
+    $('reverse-target-help').textContent = lossTarget
+      ? 'Target percentage of total system assets.'
+      : 'Number of institutions that default.';
+  });
   $('reset-button').addEventListener('click', () => {
     $('preset').value = 'adverse';
     $('runs').value = '500';

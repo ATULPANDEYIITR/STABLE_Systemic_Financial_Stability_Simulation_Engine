@@ -19,3 +19,16 @@
 #scenario-comparison[hidden]{display:none}
 @media(max-width:1100px){.advanced-grid{grid-template-columns:1fr}.network-metric-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:620px){.network-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.advanced-grid{gap:10px;margin-top:10px}}
+
+.reverse-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.reverse-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.reverse-field label{font-size:10px;color:#c6d3e5}
+.reverse-field select,.reverse-field input{width:100%;min-width:0;background:#0b192b;color:#dce8f8;border:1px solid var(--line);border-radius:6px;padding:8px 9px;font-size:11px}
+.reverse-help{font-size:9px;color:#7186a1}
+.reverse-button{width:100%;margin-top:2px}
+.reverse-result{margin-top:13px;border:1px solid rgba(93,215,220,.16);background:rgba(93,215,220,.05);border-radius:8px;padding:12px;color:#91a8c2;font-size:10px;line-height:1.6}
+.reverse-result strong{display:block;font:600 16px var(--display);color:#b9f0e9;margin-bottom:5px}
+.reverse-result p{margin:0}
+.reverse-result.reverse-unattainable{border-color:rgba(255,179,107,.25);background:rgba(255,179,107,.06)}
+.reverse-result.reverse-unattainable strong{color:#ffc18e}
+@media(max-width:620px){.reverse-form{grid-template-columns:1fr}}
