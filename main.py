@@ -1,7 +1,5 @@
 """STABLE command-line and dashboard entry point."""
 
-from __future__ import annotations
-
 from stable.cli import main
 
 

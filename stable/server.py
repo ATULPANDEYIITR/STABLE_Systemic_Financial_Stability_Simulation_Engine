@@ -62,7 +62,7 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         )
         self._send(200, body, content_type)
 
-    def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+    def do_POST(self) -> None:
         if urlparse(self.path).path != "/api/simulate":
             self._json(404, {"error": "not_found", "message": "The requested resource was not found."})
             return
