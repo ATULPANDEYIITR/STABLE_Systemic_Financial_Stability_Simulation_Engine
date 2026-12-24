@@ -44,19 +44,19 @@ def demo_payload() -> dict:
 
 def _parse_network(payload: dict) -> FinancialNetwork:
     if not isinstance(payload, dict):
-        raise ValueError("network must be an object")
+        raise TypeError("network must be an object")
     raw_banks = payload.get("banks")
     raw_exposures = payload.get("exposures")
     if not isinstance(raw_banks, list) or not isinstance(raw_exposures, list):
-        raise ValueError("network must contain banks and exposures arrays")
+        raise TypeError("network must contain banks and exposures arrays")
     banks = tuple(Bank(**bank) for bank in raw_banks if isinstance(bank, dict))
     if len(banks) != len(raw_banks):
-        raise ValueError("each bank must be an object")
+        raise TypeError("each bank must be an object")
     try:
         if any(not isinstance(row, list) for row in raw_exposures):
-            raise ValueError("matrix rows must be arrays")
+            raise TypeError("matrix rows must be arrays")
         if any(isinstance(value, bool) or not isinstance(value, (int, float)) for row in raw_exposures for value in row):
-            raise ValueError("matrix values must be numeric")
+            raise TypeError("matrix values must be numeric")
         exposures = tuple(tuple(float(value) for value in row) for row in raw_exposures)
     except (OverflowError, TypeError, ValueError) as error:
         raise ValueError("exposures must be a numeric matrix") from error
@@ -65,15 +65,15 @@ def _parse_network(payload: dict) -> FinancialNetwork:
 
 def run_payload(payload: dict) -> dict:
     if not isinstance(payload, dict):
-        raise ValueError("request body must be a JSON object")
+        raise TypeError("request body must be a JSON object")
     network = _parse_network(payload.get("network"))
     raw_scenario = payload.get("scenario")
     if not isinstance(raw_scenario, dict):
-        raise ValueError("scenario must be an object")
+        raise TypeError("scenario must be an object")
     scenario = StressScenario(**raw_scenario)
     raw_monte_carlo = payload.get("monte_carlo", {})
     if not isinstance(raw_monte_carlo, dict):
-        raise ValueError("monte_carlo must be an object")
+        raise TypeError("monte_carlo must be an object")
     config = MonteCarloConfig(**raw_monte_carlo)
     stress = run_stress_test(network, scenario)
     monte_carlo = run_monte_carlo(network, scenario, config)

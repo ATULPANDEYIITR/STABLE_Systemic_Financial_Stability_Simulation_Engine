@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -37,7 +37,7 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         body = json.dumps(data, separators=(",", ":"), allow_nan=False).encode("utf-8")
         self._send(status, body, "application/json; charset=utf-8")
 
-    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+    def do_GET(self) -> None:
         path = urlparse(self.path).path
         if path == "/api/health":
             self._json(200, {"status": "ok", "service": "STABLE", "version": "1.0.0"})

@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 
 from .engine import run_stress_test
-from .monte_carlo import run_monte_carlo
 from .models import MonteCarloConfig
+from .monte_carlo import run_monte_carlo
 from .scenarios import demo_network, scenario_presets
 from .server import serve
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import math
-from typing import Mapping
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 
 from .models import FinancialNetwork, StressScenario
 
@@ -63,7 +63,7 @@ def run_stress_test(
         raise ValueError(f"unknown institution multiplier ids: {', '.join(sorted(unknown))}")
     for bank_id, multiplier in multipliers.items():
         if isinstance(multiplier, bool) or not isinstance(multiplier, (int, float)):
-            raise ValueError(f"institution multiplier for {bank_id} must be numeric")
+            raise TypeError(f"institution multiplier for {bank_id} must be numeric")
         if not math.isfinite(float(multiplier)) or not 0.0 <= float(multiplier) <= 5.0:
             raise ValueError(f"institution multiplier for {bank_id} must be between 0 and 5")
 

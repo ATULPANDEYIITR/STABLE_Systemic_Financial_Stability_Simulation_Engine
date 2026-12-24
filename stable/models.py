@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Any
 
 
 def _finite_number(value: Any, field: str, *, minimum: float = 0.0) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{field} must be a number")
+        raise TypeError(f"{field} must be a number")
     try:
         number = float(value)
     except (OverflowError, TypeError, ValueError) as error:

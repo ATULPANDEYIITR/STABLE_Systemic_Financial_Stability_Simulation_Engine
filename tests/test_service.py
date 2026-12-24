@@ -11,7 +11,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(report["monte_carlo"]["runs"], 500)
 
     def test_invalid_network_type_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "network must be an object"):
+        with self.assertRaisesRegex(TypeError, "network must be an object"):
             run_payload({"network": [], "scenario": {}})
 
     def test_boolean_exposure_is_not_accepted(self):
