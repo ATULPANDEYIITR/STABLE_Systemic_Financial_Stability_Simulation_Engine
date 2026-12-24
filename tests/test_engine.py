@@ -79,6 +79,39 @@ class StressEngineTests(unittest.TestCase):
         self.assertEqual(len(first["histogram"]), 10)
         self.assertGreaterEqual(first["cvar_95_system_loss_ratio"], first["var_95_system_loss_ratio"])
 
+    def test_liquidity_facility_reduces_fire_sale_loss(self):
+        banks = (Bank("a", "A", 100, 20, 0), Bank("b", "B", 100, 20, 0))
+        network = FinancialNetwork(banks, ((0, 0), (0, 0)))
+        scenario = StressScenario(
+            "Liquidity backstop", 0.0, 0.20, 0.4, 0.50,
+            liquidity_facility_coverage=0.50,
+        )
+        result = run_stress_test(network, scenario)
+        institution = next(item for item in result.institutions if item.id == "a")
+        self.assertEqual(institution.liquidity_shortfall, 20.0)
+        self.assertEqual(institution.liquidity_facility_support, 10.0)
+        self.assertEqual(institution.uncovered_liquidity_shortfall, 10.0)
+        self.assertEqual(institution.fire_sale_loss, 5.0)
+        self.assertEqual(result.liquidity_facility_support, 20.0)
+
+    def test_reciprocal_netting_reduces_counterparty_loss(self):
+        banks = (
+            Bank("creditor", "Creditor", 100, 25, 20, 0.0),
+            Bank("borrower", "Borrower", 20, 5, 10, 1.0),
+        )
+        network = FinancialNetwork(banks, ((0.0, 20.0), (5.0, 0.0)))
+        gross = run_stress_test(network, StressScenario("Gross", 0.30, 0.0, 0.0, 0.0))
+        netted = run_stress_test(
+            network,
+            StressScenario("Netted", 0.30, 0.0, 0.0, 0.0, netting_effectiveness=1.0),
+        )
+        gross_creditor = next(item for item in gross.institutions if item.id == "creditor")
+        netted_creditor = next(item for item in netted.institutions if item.id == "creditor")
+        self.assertEqual(gross_creditor.contagion_loss, 20.0)
+        self.assertEqual(netted_creditor.contagion_loss, 15.0)
+        self.assertEqual(netted.netting_benefit, 5.0)
+        self.assertFalse(netted_creditor.defaulted)
+
     def test_initial_defaults_do_not_count_as_contagion_rounds(self):
         banks = (Bank("a", "A", 100, 5, 10), Bank("b", "B", 100, 5, 10))
         network = FinancialNetwork(banks, ((0, 0), (0, 0)))

@@ -1,6 +1,6 @@
 import unittest
 
-from stable.service import demo_payload, run_payload
+from stable.service import compare_payload, demo_payload, run_payload
 
 
 class ServiceTests(unittest.TestCase):
@@ -9,6 +9,40 @@ class ServiceTests(unittest.TestCase):
         self.assertIn("stress_test", report)
         self.assertIn("monte_carlo", report)
         self.assertEqual(report["monte_carlo"]["runs"], 500)
+
+    def test_simulation_includes_network_diagnostics(self):
+        report = run_payload(demo_payload())
+        self.assertIn("network_analysis", report)
+        self.assertEqual(report["network_analysis"]["network"]["institution_count"], 5)
+        self.assertAlmostEqual(
+            sum(item["pagerank"] for item in report["network_analysis"]["institutions"]),
+            1.0,
+            places=8,
+        )
+
+    def test_scenario_comparison_uses_matched_seed(self):
+        payload = demo_payload()
+        payload["scenarios"] = [
+            payload["scenario"],
+            {
+                **payload["scenario"],
+                "name": "Liquidity-supported",
+                "liquidity_facility_coverage": 0.80,
+                "netting_effectiveness": 0.50,
+            },
+        ]
+        payload["monte_carlo"]["runs"] = 10
+        report = compare_payload(payload)
+        self.assertEqual(report["reference_scenario"], "Adverse")
+        self.assertTrue(report["monte_carlo"]["common_random_numbers"])
+        self.assertEqual(len(report["comparison"]), 2)
+        self.assertEqual(report["comparison"][0]["delta_loss_to_reference"], 0.0)
+
+    def test_comparison_rejects_duplicate_names(self):
+        payload = demo_payload()
+        payload["scenarios"] = [payload["scenario"], payload["scenario"]]
+        with self.assertRaisesRegex(ValueError, "unique"):
+            compare_payload(payload)
 
     def test_invalid_network_type_is_rejected(self):
         with self.assertRaisesRegex(TypeError, "network must be an object"):

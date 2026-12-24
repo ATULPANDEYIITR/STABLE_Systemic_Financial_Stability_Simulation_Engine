@@ -5,6 +5,7 @@ from __future__ import annotations
 from .engine import run_stress_test
 from .models import Bank, FinancialNetwork, MonteCarloConfig, StressScenario
 from .monte_carlo import run_monte_carlo
+from .network_analysis import analyze_network
 from .scenarios import demo_network, scenario_presets
 
 
@@ -77,4 +78,80 @@ def run_payload(payload: dict) -> dict:
     config = MonteCarloConfig(**raw_monte_carlo)
     stress = run_stress_test(network, scenario)
     monte_carlo = run_monte_carlo(network, scenario, config)
-    return {"stress_test": stress.to_dict(), "monte_carlo": monte_carlo}
+    return {
+        "stress_test": stress.to_dict(),
+        "monte_carlo": monte_carlo,
+        "network_analysis": analyze_network(network),
+    }
+
+
+def compare_payload(payload: dict) -> dict:
+    """Compare two to six scenarios using matched Monte Carlo random seeds."""
+    if not isinstance(payload, dict):
+        raise TypeError("comparison request must be a JSON object")
+    network = _parse_network(payload.get("network"))
+    raw_scenarios = payload.get("scenarios")
+    if not isinstance(raw_scenarios, list) or not 2 <= len(raw_scenarios) <= 6:
+        raise ValueError("scenarios must contain between 2 and 6 scenario objects")
+    scenarios = []
+    names = set()
+    for raw_scenario in raw_scenarios:
+        if not isinstance(raw_scenario, dict):
+            raise TypeError("each comparison scenario must be an object")
+        scenario = StressScenario(**raw_scenario)
+        if scenario.name in names:
+            raise ValueError("comparison scenario names must be unique")
+        names.add(scenario.name)
+        scenarios.append(scenario)
+
+    raw_config = payload.get("monte_carlo", {})
+    if not isinstance(raw_config, dict):
+        raise TypeError("monte_carlo must be an object")
+    config = MonteCarloConfig(**raw_config)
+    results = []
+    for scenario in scenarios:
+        stress = run_stress_test(network, scenario)
+        monte_carlo = run_monte_carlo(network, scenario, config)
+        results.append(
+            {
+                "scenario": scenario.name,
+                "stress_test": stress.to_dict(),
+                "monte_carlo": monte_carlo,
+            }
+        )
+
+    reference = results[0]
+    reference_stress = reference["stress_test"]
+    reference_mc = reference["monte_carlo"]
+    comparison = []
+    for result in results:
+        stress = result["stress_test"]
+        monte_carlo = result["monte_carlo"]
+        comparison.append(
+            {
+                "scenario": result["scenario"],
+                "defaulted_institutions": stress["defaulted_institutions"],
+                "defaulted_asset_share": stress["defaulted_asset_share"],
+                "system_loss_to_assets": stress["system_loss_to_assets"],
+                "contagion_rounds": stress["contagion_rounds"],
+                "var_95_system_loss_ratio": monte_carlo["var_95_system_loss_ratio"],
+                "cvar_95_system_loss_ratio": monte_carlo["cvar_95_system_loss_ratio"],
+                "delta_loss_to_reference": round(
+                    stress["system_loss_to_assets"] - reference_stress["system_loss_to_assets"], 8
+                ),
+                "delta_cvar_to_reference": round(
+                    monte_carlo["cvar_95_system_loss_ratio"] - reference_mc["cvar_95_system_loss_ratio"], 8
+                ),
+            }
+        )
+
+    return {
+        "reference_scenario": reference["scenario"],
+        "monte_carlo": {
+            "runs": config.runs,
+            "seed": config.seed,
+            "common_random_numbers": True,
+        },
+        "comparison": comparison,
+        "results": results,
+    }

@@ -91,6 +91,8 @@ class StressScenario:
     funding_outflow_rate: float
     recovery_rate: float = 0.4
     fire_sale_haircut: float = 0.2
+    liquidity_facility_coverage: float = 0.0
+    netting_effectiveness: float = 0.0
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip() or len(self.name) > 80:
@@ -99,6 +101,8 @@ class StressScenario:
         _rate(self.funding_outflow_rate, "funding_outflow_rate", maximum=0.95)
         _rate(self.recovery_rate, "recovery_rate")
         _rate(self.fire_sale_haircut, "fire_sale_haircut")
+        _rate(self.liquidity_facility_coverage, "liquidity_facility_coverage")
+        _rate(self.netting_effectiveness, "netting_effectiveness")
 
 
 @dataclass(frozen=True, slots=True)

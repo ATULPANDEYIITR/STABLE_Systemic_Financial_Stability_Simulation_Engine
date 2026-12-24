@@ -14,9 +14,13 @@ class InstitutionResult:
     id: str
     name: str
     direct_loss: float
+    market_loss: float
+    fire_sale_loss: float
+    liquidity_facility_support: float
     contagion_loss: float
     remaining_equity: float
     liquidity_shortfall: float
+    uncovered_liquidity_shortfall: float
     defaulted: bool
     failure_round: int | None
 
@@ -29,7 +33,12 @@ class StressTestResult:
     total_assets: float
     total_initial_equity: float
     total_direct_losses: float
+    total_market_losses: float
+    total_fire_sale_losses: float
+    gross_liquidity_shortfall: float
+    liquidity_facility_support: float
     total_contagion_losses: float
+    netting_benefit: float
     total_system_losses: float
     system_loss_to_assets: float
     capital_depletion_ratio: float
@@ -69,17 +78,27 @@ def run_stress_test(
 
     equity = [bank.equity for bank in banks]
     direct_losses = [0.0] * count
+    market_losses = [0.0] * count
+    fire_sale_losses = [0.0] * count
+    liquidity_support = [0.0] * count
+    uncovered_shortfalls = [0.0] * count
+    gross_shortfalls = [0.0] * count
     contagion_losses = [0.0] * count
-    liquidity_shortfalls = [0.0] * count
     multipliers_by_index = [float(multipliers.get(bank.id, 1.0)) for bank in banks]
 
     for index, bank in enumerate(banks):
         multiplier = multipliers_by_index[index]
         market_loss = bank.total_assets * scenario.asset_loss_rate * bank.market_sensitivity * multiplier
         funding_outflow = bank.total_assets * scenario.funding_outflow_rate * multiplier
-        shortfall = max(0.0, funding_outflow - bank.liquid_assets)
-        fire_sale_loss = shortfall * scenario.fire_sale_haircut
-        liquidity_shortfalls[index] = shortfall
+        gross_shortfall = max(0.0, funding_outflow - bank.liquid_assets)
+        facility_support = gross_shortfall * scenario.liquidity_facility_coverage
+        uncovered_shortfall = gross_shortfall - facility_support
+        fire_sale_loss = uncovered_shortfall * scenario.fire_sale_haircut
+        gross_shortfalls[index] = gross_shortfall
+        liquidity_support[index] = facility_support
+        uncovered_shortfalls[index] = uncovered_shortfall
+        market_losses[index] = market_loss
+        fire_sale_losses[index] = fire_sale_loss
         direct_losses[index] = market_loss + fire_sale_loss
         equity[index] -= direct_losses[index]
 
@@ -87,6 +106,7 @@ def run_stress_test(
     failure_rounds: dict[int, int] = {index: 0 for index in failed}
     current_wave = set(failed)
     contagion_rounds = 0
+    netting_benefit = 0.0
 
     while current_wave:
         next_wave: set[int] = set()
@@ -94,10 +114,16 @@ def run_stress_test(
         for lender_index in range(count):
             if lender_index in failed:
                 continue
-            newly_triggered_loss = sum(
-                network.exposures[lender_index][borrower_index] * (1.0 - scenario.recovery_rate)
-                for borrower_index in current_wave
-            )
+            newly_triggered_loss = 0.0
+            for borrower_index in current_wave:
+                gross_exposure = network.exposures[lender_index][borrower_index]
+                reciprocal_exposure = network.exposures[borrower_index][lender_index]
+                nettable_exposure = min(gross_exposure, reciprocal_exposure)
+                effective_exposure = gross_exposure - scenario.netting_effectiveness * nettable_exposure
+                newly_triggered_loss += effective_exposure * (1.0 - scenario.recovery_rate)
+                netting_benefit += (
+                    scenario.netting_effectiveness * nettable_exposure * (1.0 - scenario.recovery_rate)
+                )
             if newly_triggered_loss <= 0.0:
                 continue
             round_has_transmission = True
@@ -117,9 +143,13 @@ def run_stress_test(
             id=bank.id,
             name=bank.name,
             direct_loss=round(direct_losses[index], 8),
+            market_loss=round(market_losses[index], 8),
+            fire_sale_loss=round(fire_sale_losses[index], 8),
+            liquidity_facility_support=round(liquidity_support[index], 8),
             contagion_loss=round(contagion_losses[index], 8),
             remaining_equity=round(equity[index], 8),
-            liquidity_shortfall=round(liquidity_shortfalls[index], 8),
+            liquidity_shortfall=round(gross_shortfalls[index], 8),
+            uncovered_liquidity_shortfall=round(uncovered_shortfalls[index], 8),
             defaulted=index in failed,
             failure_round=failure_rounds.get(index),
         )
@@ -128,6 +158,8 @@ def run_stress_test(
     total_assets = sum(bank.total_assets for bank in banks)
     initial_equity = sum(bank.equity for bank in banks)
     total_direct = sum(direct_losses)
+    total_market = sum(market_losses)
+    total_fire_sale = sum(fire_sale_losses)
     total_contagion = sum(contagion_losses)
     total_losses = total_direct + total_contagion
     defaulted_assets = sum(banks[index].total_assets for index in failed)
@@ -139,7 +171,12 @@ def run_stress_test(
         total_assets=round(total_assets, 8),
         total_initial_equity=round(initial_equity, 8),
         total_direct_losses=round(total_direct, 8),
+        total_market_losses=round(total_market, 8),
+        total_fire_sale_losses=round(total_fire_sale, 8),
+        gross_liquidity_shortfall=round(sum(gross_shortfalls), 8),
+        liquidity_facility_support=round(sum(liquidity_support), 8),
         total_contagion_losses=round(total_contagion, 8),
+        netting_benefit=round(netting_benefit, 8),
         total_system_losses=round(total_losses, 8),
         system_loss_to_assets=round(total_losses / total_assets, 8),
         capital_depletion_ratio=round(total_losses / initial_equity, 8),

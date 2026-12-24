@@ -64,6 +64,29 @@ class ServerIntegrationTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(result["monte_carlo"]["runs"], 5)
 
+    def test_scenario_comparison_endpoint(self):
+        payload = demo_payload()
+        payload["scenarios"] = [
+            payload["scenario"],
+            {
+                **payload["scenario"],
+                "name": "Facility-supported",
+                "liquidity_facility_coverage": 0.75,
+            },
+        ]
+        payload["monte_carlo"]["runs"] = 5
+        request = Request(
+            f"{self.base_url}/api/compare",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=5) as response:
+            result = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(len(result["comparison"]), 2)
+            self.assertTrue(result["monte_carlo"]["common_random_numbers"])
+
     def test_wrong_content_type_is_rejected(self):
         request = Request(
             f"{self.base_url}/api/simulate", data=b"{}",
