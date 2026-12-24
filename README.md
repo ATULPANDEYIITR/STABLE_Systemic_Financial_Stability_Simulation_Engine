@@ -13,6 +13,7 @@ STABLE is a local-first financial-system stress-testing workbench. It models bal
 - **Network contagion:** propagate unrecovered interbank exposures from failed borrowers to their lenders in discrete rounds, without processing the same default twice.
 - **Scenario comparison:** compare two to six scenarios with matched Monte Carlo seeds and deltas against a reference scenario.
 - **Reverse stress testing:** find the minimum asset-price shock that reaches a chosen default-count or system-loss threshold using bounded bisection.
+- **Sensitivity analysis:** calculate a bounded two-dimensional shock surface across asset-price and funding-outflow assumptions, with default and loss outputs for each grid cell.
 - **Monte Carlo analysis:** use a shared macro factor and institution-specific severity factors to produce reproducible loss distributions.
 - **Tail-risk measures:** calculate mean loss ratio, 95% VaR, 95% CVaR, 99th percentile, default probability, and a loss histogram.
 - **Interactive dashboard:** edit stress assumptions, inspect loss attribution and institution-level outcomes, explore the exposure map, and download a JSON report.
@@ -79,7 +80,7 @@ See docs/MODEL.md for the full methodology and docs/DATA_DICTIONARY.md for input
 
 ## Dashboard features and API
 
-The dashboard includes a live scenario editor with liquidity-facility and reciprocal-netting controls, headline stability metrics, market/fire-sale/contagion loss attribution, a Monte Carlo histogram, a directional interbank exposure map, an institution-level impact table, network diagnostics, matched-seed scenario comparison, and reverse stress testing. The JSON report export includes the assumptions, simulation results, network diagnostics, the latest scenario comparison, and reverse-stress results.
+The dashboard includes a live scenario editor with liquidity-facility and reciprocal-netting controls, headline stability metrics, market/fire-sale/contagion loss attribution, a Monte Carlo histogram, a directional interbank exposure map, an institution-level impact table, network diagnostics, matched-seed scenario comparison, and reverse stress testing. The JSON report export includes the assumptions, simulation results, network diagnostics, the latest scenario comparison, reverse-stress results, and the latest sensitivity surface.
 
 The interface is served by the same Python process as the API:
 
@@ -93,6 +94,7 @@ The interface is served by the same Python process as the API:
 | /api/simulate | POST | Run deterministic and Monte Carlo simulations with network diagnostics |
 | /api/compare | POST | Compare 2–6 scenarios with matched-seed Monte Carlo results |
 | /api/reverse-stress | POST | Find the minimum asset shock for a selected systemic target |
+| /api/sensitivity | POST | Evaluate a deterministic asset-shock × funding-outflow grid |
 
 See docs/API.md for the JSON request and response format.
 

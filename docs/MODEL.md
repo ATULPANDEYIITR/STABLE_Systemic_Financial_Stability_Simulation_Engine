@@ -99,3 +99,12 @@ Reverse stress testing searches for the smallest absolute asset-loss rate in [0,
 The bisection search evaluates the configured network and all non-market scenario assumptions unchanged. It is valid for this model because raising the asset-loss rate cannot increase equity or reduce the deterministic modeled loss. Search stops when the shock interval is within the configured tolerance or the iteration limit is reached. The result includes the state immediately below and at the threshold. When the target is not achieved at the maximum shock, the response explicitly returns `attainable: false` and a null threshold.
 
 This is a model-conditional trigger, not a probability of crisis, a forecast horizon, or a claim about real-world failure likelihood.
+
+
+## Two-factor sensitivity surface
+
+The sensitivity endpoint evaluates a Cartesian grid of asset-loss rates and funding-outflow rates. For each cell, it replaces only these two rates in the current scenario and runs the deterministic engine. All institution data, exposures, recovery assumptions, fire-sale haircut, liquidity-facility coverage, and netting effectiveness remain unchanged.
+
+The resulting surface reports system loss-to-assets, capital depletion, default count, defaulted asset share, contagion rounds, and the direct/contagion loss decomposition. The highest-loss cell is selected by system loss-to-assets and then default count.
+
+The grid is descriptive and deterministic. It is not a probability surface, confidence interval, or forecast. Monotonicity checks are useful model diagnostics for the specified assumptions; they do not establish that real-world systems respond monotonically under behavioral and policy feedback.

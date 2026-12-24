@@ -5,6 +5,7 @@ from stable.service import (
     demo_payload,
     reverse_stress_payload,
     run_payload,
+    sensitivity_payload,
 )
 
 
@@ -83,6 +84,26 @@ class ServiceTests(unittest.TestCase):
         result = reverse_stress_payload(payload)
         self.assertTrue(result["reverse_stress"]["attainable"])
         self.assertEqual(result["reverse_stress"]["target"]["defaulted_institutions"], 1)
+
+    def test_sensitivity_surface_has_expected_dimensions(self):
+        payload = demo_payload()
+        payload["axes"] = {
+            "asset_loss_rates": [0.0, 0.05, 0.10],
+            "funding_outflow_rates": [0.0, 0.10, 0.20],
+        }
+        result = sensitivity_payload(payload)
+        self.assertEqual(result["summary"]["evaluated_cells"], 9)
+        self.assertEqual(len(result["rows"]), 3)
+        self.assertEqual(len(result["rows"][0]), 3)
+
+    def test_sensitivity_rejects_duplicate_axis_values(self):
+        payload = demo_payload()
+        payload["axes"] = {
+            "asset_loss_rates": [0.0, 0.1, 0.1],
+            "funding_outflow_rates": [0.0, 0.1],
+        }
+        with self.assertRaisesRegex(ValueError, "unique"):
+            sensitivity_payload(payload)
 
     def test_invalid_network_type_is_rejected(self):
         with self.assertRaisesRegex(TypeError, "network must be an object"):

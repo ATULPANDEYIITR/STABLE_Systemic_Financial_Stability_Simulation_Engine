@@ -11,6 +11,7 @@
 - [x] Add network diagnostics: PageRank, directed betweenness, degree, density, and concentration HHI.
 - [x] Add matched-seed scenario comparison API and dashboard.
 - [x] Add reverse stress testing for default-count and system-loss thresholds.
+- [x] Add bounded sensitivity surfaces for asset-price and funding-outflow shock combinations with an interactive dashboard heatmap.
 - [x] Provide Python and C++17 entry points with automated tests for policy interventions.
 - [x] Document reverse-stress monotonicity assumptions, tolerance, and unattainable targets.
 - [x] Document model mechanics, limitations, setup, API, configuration, and deployment.

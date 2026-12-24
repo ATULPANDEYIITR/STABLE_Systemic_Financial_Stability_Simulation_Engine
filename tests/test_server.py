@@ -109,6 +109,24 @@ class ServerIntegrationTests(unittest.TestCase):
             self.assertIn("reverse_stress", result)
             self.assertIn("attainable", result["reverse_stress"])
 
+    def test_sensitivity_surface_endpoint(self):
+        payload = demo_payload()
+        payload["axes"] = {
+            "asset_loss_rates": [0.0, 0.05],
+            "funding_outflow_rates": [0.0, 0.10, 0.20],
+        }
+        request = Request(
+            f"{self.base_url}/api/sensitivity",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=5) as response:
+            result = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(result["summary"]["evaluated_cells"], 6)
+            self.assertEqual(len(result["rows"][0]), 3)
+
     def test_wrong_content_type_is_rejected(self):
         request = Request(
             f"{self.base_url}/api/simulate", data=b"{}",

@@ -110,6 +110,39 @@ Use exactly one target field: `defaulted_institutions` (integer from 1 to the ne
 
 The response reports `attainable`, the threshold asset-loss rate (or null when unattainable), iteration count, target, and full deterministic outcomes immediately below and at the threshold. An unattainable target is a valid result, not an API error.
 
+## POST /api/sensitivity
+
+Evaluates a deterministic Cartesian grid over asset-price shock and funding-outflow rates while keeping the network, recovery, haircut, liquidity-facility coverage, and netting assumptions fixed.
+
+Example request:
+
+    {
+      "network": {
+        "banks": [
+          {"id": "bank-a", "name": "Example Bank A", "total_assets": 100.0, "equity": 10.0, "liquid_assets": 15.0, "market_sensitivity": 1.0},
+          {"id": "bank-b", "name": "Example Bank B", "total_assets": 80.0, "equity": 9.0, "liquid_assets": 12.0, "market_sensitivity": 1.1}
+        ],
+        "exposures": [[0.0, 12.0], [8.0, 0.0]]
+      },
+      "scenario": {
+        "name": "Sensitivity baseline",
+        "asset_loss_rate": 0.075,
+        "funding_outflow_rate": 0.09,
+        "recovery_rate": 0.35,
+        "fire_sale_haircut": 0.22,
+        "liquidity_facility_coverage": 0.25,
+        "netting_effectiveness": 0.50
+      },
+      "axes": {
+        "asset_loss_rates": [0.0, 0.05, 0.10, 0.20],
+        "funding_outflow_rates": [0.0, 0.05, 0.10, 0.20]
+      }
+    }
+
+Each axis requires 2–20 unique numeric rates between 0 and 0.95. The Cartesian grid may contain no more than 400 cells.
+
+The response contains both axes, a row-major grid (asset-loss rate by row, funding-outflow rate by column), and a summary with evaluated cell count, maximum loss ratio, maximum default count, and the highest-loss cell. Each cell contains total system losses, system loss-to-assets, capital depletion, defaults, defaulted asset share, contagion rounds, and direct/contagion loss components. This endpoint is deterministic and does not return probabilities.
+
 ## Validation limits
 
 - Network: 2–50 institutions; unique IDs; square finite non-negative exposure matrix; zero self-exposure; lender row exposure no greater than assets.

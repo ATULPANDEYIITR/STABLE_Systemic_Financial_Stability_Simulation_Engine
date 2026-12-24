@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 ### Added
 
 - Reverse stress testing to locate minimum asset shock thresholds for default-count and system-loss targets.
+- Two-factor deterministic sensitivity surfaces across asset-price and funding-outflow shocks, including a dashboard heatmap.
 - Dashboard controls and results for reverse stress analysis.
 - API, model, and validation coverage for attainable and unattainable reverse-stress targets.
 

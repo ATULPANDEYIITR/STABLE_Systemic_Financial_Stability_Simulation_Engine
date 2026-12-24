@@ -25,6 +25,7 @@
         <a class="nav-item" href="#network-intelligence"><span class="nav-icon">⌘</span> Network intelligence</a>
         <a class="nav-item" href="#scenario-comparison"><span class="nav-icon">⇄</span> Scenario comparison</a>
         <a class="nav-item" href="#reverse-stress"><span class="nav-icon">⌖</span> Reverse stress</a>
+        <a class="nav-item" href="#sensitivity-surface"><span class="nav-icon">▦</span> Sensitivity surface</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="side-status"><span class="status-dot"></span><span><strong>Engine online</strong><small>Local simulation runtime</small></span></div>
@@ -177,6 +178,37 @@
           <div class="table-note">Uses deterministic bisection over asset-loss rates from 0% to the configured maximum. If the target is not reached, the result is marked unattainable.</div>
         </article>
       </section>
+
+        <article class="panel sensitivity-panel" id="sensitivity-surface">
+          <div class="panel-heading"><div><div class="section-kicker">10 / SYSTEMIC SENSITIVITY</div><h2>Shock sensitivity surface</h2></div><span class="panel-index">DETERMINISTIC GRID</span></div>
+          <p class="panel-description">Map the joint effect of asset-price shocks and funding outflows. All other assumptions, including policy interventions, remain fixed at the current scenario settings.</p>
+          <div class="sensitivity-controls">
+            <div class="reverse-field">
+              <label for="sensitivity-asset-max">Maximum asset shock (%)</label>
+              <input id="sensitivity-asset-max" type="number" min="1" max="95" step="1" value="35">
+            </div>
+            <div class="reverse-field">
+              <label for="sensitivity-funding-max">Maximum funding outflow (%)</label>
+              <input id="sensitivity-funding-max" type="number" min="1" max="95" step="1" value="40">
+            </div>
+            <div class="reverse-field">
+              <label for="sensitivity-grid-size">Grid resolution</label>
+              <select id="sensitivity-grid-size"><option value="5">5 × 5</option><option value="7" selected>7 × 7</option><option value="9">9 × 9</option><option value="11">11 × 11</option><option value="15">15 × 15</option></select>
+            </div>
+            <div class="reverse-field">
+              <label for="sensitivity-metric">Heatmap metric</label>
+              <select id="sensitivity-metric"><option value="system_loss_to_assets">System loss / assets</option><option value="defaulted_institutions">Institution defaults</option></select>
+            </div>
+          </div>
+          <button class="button button-primary sensitivity-button" id="sensitivity-button" type="button"><span>Calculate sensitivity surface</span><span aria-hidden="true">↗</span></button>
+          <div class="sensitivity-chart-wrap">
+            <svg id="sensitivity-chart" viewBox="0 0 760 370" role="img" aria-label="Heatmap of system loss by asset-price shock and funding outflow">
+              <text x="380" y="180" text-anchor="middle" class="chart-placeholder">Calculate a grid to inspect systemic shock sensitivity.</text>
+            </svg>
+          </div>
+          <div class="sensitivity-legend"><span>Lower impact</span><i class="heat-key heat-level-0"></i><i class="heat-key heat-level-1"></i><i class="heat-key heat-level-2"></i><i class="heat-key heat-level-3"></i><i class="heat-key heat-level-4"></i><i class="heat-key heat-level-5"></i><span>Higher impact</span></div>
+          <div class="reverse-result" id="sensitivity-summary" role="status" aria-live="polite">The surface reports deterministic outcomes for every grid cell. It is a sensitivity analysis, not a probability distribution.</div>
+        </article>
       <footer class="footer"><div><strong>STABLE</strong> · Systemic Financial Stability Simulation Engine</div><div>Transparent assumptions <span>·</span> Reproducible runs <span>·</span> Synthetic demo data</div></footer>
     </main>
   </div>

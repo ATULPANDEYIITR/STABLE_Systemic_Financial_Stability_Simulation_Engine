@@ -9,6 +9,7 @@ let latestReport = null;
 let latestAssumptions = null;
 let latestComparison = null;
 let latestReverseStress = null;
+let latestSensitivity = null;
 
 const presets = {
   baseline: { name: 'Baseline', asset_loss_rate: 0.025, funding_outflow_rate: 0.04, recovery_rate: 0.50, fire_sale_haircut: 0.12 },
@@ -332,7 +333,8 @@ async function runComparison() {
 function panelScrollToComparison() {
   $('scenario-comparison').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
-\n
+
+
 function renderReverseStress(response, assumptions) {
   latestReverseStress = { assumptions, response };
   const result = response.reverse_stress;
@@ -408,6 +410,135 @@ async function runReverseStress() {
   }
 }
 
+
+function renderSensitivity(surface) {
+  latestSensitivity = surface;
+  const svg = $('sensitivity-chart');
+  svg.replaceChildren();
+  const rows = surface.rows;
+  const rowCount = rows.length;
+  const columnCount = rows[0].length;
+  const left = 82, top = 18, right = 18, bottom = 48;
+  const plotWidth = 760 - left - right;
+  const plotHeight = 370 - top - bottom;
+  const cellWidth = plotWidth / columnCount;
+  const cellHeight = plotHeight / rowCount;
+  const metric = $('sensitivity-metric').value;
+  const values = rows.flat().map((cell) => Number(cell[metric]));
+  const maximum = Math.max(1e-12, ...values);
+  rows.forEach((row, rowIndex) => {
+    row.forEach((cell, columnIndex) => {
+      const value = Number(cell[metric]);
+      const level = Math.max(0, Math.min(5, Math.ceil((value / maximum) * 5)));
+      const x = left + columnIndex * cellWidth;
+      const y = top + (rowCount - 1 - rowIndex) * cellHeight;
+      const rect = document.createElementNS(svgNS, 'rect');
+      rect.setAttribute('x', String(x + 1));
+      rect.setAttribute('y', String(y + 1));
+      rect.setAttribute('width', String(Math.max(1, cellWidth - 2)));
+      rect.setAttribute('height', String(Math.max(1, cellHeight - 2)));
+      rect.setAttribute('rx', '3');
+      rect.setAttribute('class', 'heat-cell heat-level-' + level);
+      const title = document.createElementNS(svgNS, 'title');
+      title.textContent = 'Asset shock ' + percent(cell.asset_loss_rate) +
+        ' · Funding outflow ' + percent(cell.funding_outflow_rate) +
+        ' · System loss ' + percent(cell.system_loss_to_assets) +
+        ' · Defaults ' + cell.defaulted_institutions +
+        ' · Contagion rounds ' + cell.contagion_rounds;
+      rect.append(title);
+      svg.append(rect);
+    });
+  });
+  const labelEvery = Math.max(1, Math.floor(columnCount / 5));
+  surface.axes.funding_outflow_rates.forEach((value, index) => {
+    if (index % labelEvery !== 0 && index !== columnCount - 1) return;
+    const label = document.createElementNS(svgNS, 'text');
+    label.setAttribute('x', String(left + (index + 0.5) * cellWidth));
+    label.setAttribute('y', String(370 - 18));
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('class', 'heat-axis-label');
+    label.textContent = (value * 100).toFixed(0) + '%';
+    svg.append(label);
+  });
+  surface.axes.asset_loss_rates.forEach((value, index) => {
+    if (index % labelEvery !== 0 && index !== rowCount - 1) return;
+    const label = document.createElementNS(svgNS, 'text');
+    label.setAttribute('x', String(left - 12));
+    label.setAttribute('y', String(top + (rowCount - 1 - index + 0.5) * cellHeight + 3));
+    label.setAttribute('text-anchor', 'end');
+    label.setAttribute('class', 'heat-axis-label');
+    label.textContent = (value * 100).toFixed(0) + '%';
+    svg.append(label);
+  });
+  const xTitle = document.createElementNS(svgNS, 'text');
+  xTitle.setAttribute('x', String(left + plotWidth / 2));
+  xTitle.setAttribute('y', '368');
+  xTitle.setAttribute('text-anchor', 'middle');
+  xTitle.setAttribute('class', 'heat-axis-title');
+  xTitle.textContent = 'FUNDING OUTFLOW →';
+  svg.append(xTitle);
+  const yTitle = document.createElementNS(svgNS, 'text');
+  yTitle.setAttribute('x', '15');
+  yTitle.setAttribute('y', String(top + plotHeight / 2));
+  yTitle.setAttribute('text-anchor', 'middle');
+  yTitle.setAttribute('transform', 'rotate(-90 15 ' + (top + plotHeight / 2) + ')');
+  yTitle.setAttribute('class', 'heat-axis-title');
+  yTitle.textContent = 'ASSET PRICE SHOCK →';
+  svg.append(yTitle);
+
+  const worst = surface.summary.worst_case;
+  $('sensitivity-summary').textContent =
+    surface.summary.evaluated_cells + ' deterministic scenarios evaluated. ' +
+    'Worst cell: asset shock ' + percent(worst.asset_loss_rate) +
+    ', funding outflow ' + percent(worst.funding_outflow_rate) +
+    ', system loss ' + percent(worst.system_loss_to_assets) +
+    ', defaults ' + worst.defaulted_institutions + '.';
+}
+
+async function runSensitivity() {
+  if (!basePayload) return;
+  const button = $('sensitivity-button');
+  button.disabled = true;
+  button.querySelector('span:first-child').textContent = 'Calculating…';
+  const assetMax = Number($('sensitivity-asset-max').value) / 100;
+  const fundingMax = Number($('sensitivity-funding-max').value) / 100;
+  const size = Number($('sensitivity-grid-size').value);
+  if (!Number.isFinite(assetMax) || !Number.isFinite(fundingMax) ||
+      assetMax <= 0 || assetMax > 0.95 || fundingMax <= 0 || fundingMax > 0.95 ||
+      !Number.isInteger(size) || size < 2 || size > 20 || size * size > 400) {
+    setMessage('Enter shock maxima between 1% and 95% and a valid grid size.', 'error');
+    button.disabled = false;
+    button.querySelector('span:first-child').textContent = 'Calculate sensitivity surface';
+    return;
+  }
+  const axis = (maximum) => Array.from({ length: size }, (_, index) => maximum * index / (size - 1));
+  const payload = {
+    network: structuredClone(basePayload.network),
+    scenario: readScenario(),
+    axes: {
+      asset_loss_rates: axis(assetMax),
+      funding_outflow_rates: axis(fundingMax)
+    }
+  };
+  setMessage('Evaluating ' + (size * size) + ' deterministic shock combinations…');
+  try {
+    const response = await fetch('/api/sensitivity', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Sensitivity analysis failed.');
+    renderSensitivity(result);
+    setMessage('Completed ' + result.summary.evaluated_cells + ' sensitivity evaluations.', 'success');
+  } catch (error) {
+    setMessage(error.message || 'Unable to calculate the sensitivity surface.', 'error');
+  } finally {
+    button.disabled = false;
+    button.querySelector('span:first-child').textContent = 'Calculate sensitivity surface';
+  }
+}
+
 function downloadReport() {
   if (!latestReport) return;
   const blob = new Blob([JSON.stringify({
@@ -415,7 +546,8 @@ function downloadReport() {
     assumptions: latestAssumptions,
     report: latestReport,
     scenario_comparison: latestComparison,
-    reverse_stress: latestReverseStress
+    reverse_stress: latestReverseStress,
+    sensitivity_surface: latestSensitivity
   }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'stable-risk-report.json';
@@ -433,6 +565,10 @@ async function init() {
   $('run-button').addEventListener('click', runSimulation);
   $('compare-button').addEventListener('click', runComparison);
   $('reverse-button').addEventListener('click', runReverseStress);
+  $('sensitivity-button').addEventListener('click', runSensitivity);
+  $('sensitivity-metric').addEventListener('change', () => {
+    if (latestSensitivity) renderSensitivity(latestSensitivity);
+  });
   $('reverse-target-type').addEventListener('change', () => {
     const lossTarget = $('reverse-target-type').value === 'system_loss_to_assets';
     $('reverse-target-value').min = lossTarget ? '0.01' : '1';

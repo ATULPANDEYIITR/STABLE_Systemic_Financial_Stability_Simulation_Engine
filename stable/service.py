@@ -8,6 +8,7 @@ from .monte_carlo import run_monte_carlo
 from .network_analysis import analyze_network
 from .reverse_stress import run_reverse_stress
 from .scenarios import demo_network, scenario_presets
+from .sensitivity import run_sensitivity_surface
 
 
 def demo_payload() -> dict:
@@ -185,3 +186,24 @@ def reverse_stress_payload(payload: dict) -> dict:
         max_iterations=raw_search.get("max_iterations", 40),
     )
     return {"scenario": scenario.name, "reverse_stress": result}
+
+
+
+def sensitivity_payload(payload: dict) -> dict:
+    """Evaluate a bounded two-axis deterministic sensitivity grid."""
+    if not isinstance(payload, dict):
+        raise TypeError("sensitivity request must be a JSON object")
+    network = _parse_network(payload.get("network"))
+    raw_scenario = payload.get("scenario")
+    if not isinstance(raw_scenario, dict):
+        raise TypeError("scenario must be an object")
+    scenario = StressScenario(**raw_scenario)
+    raw_axes = payload.get("axes")
+    if not isinstance(raw_axes, dict):
+        raise TypeError("axes must be an object")
+    return run_sensitivity_surface(
+        network,
+        scenario,
+        raw_axes.get("asset_loss_rates"),
+        raw_axes.get("funding_outflow_rates"),
+    )
