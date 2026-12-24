@@ -1,6 +1,11 @@
 import unittest
 
-from stable.service import compare_payload, demo_payload, reverse_stress_payload, run_payload
+from stable.service import (
+    compare_payload,
+    demo_payload,
+    reverse_stress_payload,
+    run_payload,
+)
 
 
 class ServiceTests(unittest.TestCase):
@@ -53,10 +58,27 @@ class ServiceTests(unittest.TestCase):
             "recovery_rate": 0.4,
             "fire_sale_haircut": 0.2,
         }
-        payload["network"]["banks"][0]["market_sensitivity"] = 0.0
-        payload["network"]["banks"][0]["equity"] = 1.0
-        payload["network"]["banks"][0]["total_assets"] = 120.0
-        payload["network"]["banks"][1]["market_sensitivity"] = 0.0
+        payload["network"] = {
+            "banks": [
+                {
+                    "id": "sensitive",
+                    "name": "Sensitive Bank",
+                    "total_assets": 100.0,
+                    "equity": 10.0,
+                    "liquid_assets": 20.0,
+                    "market_sensitivity": 1.0,
+                },
+                {
+                    "id": "insulated",
+                    "name": "Insulated Bank",
+                    "total_assets": 100.0,
+                    "equity": 10.0,
+                    "liquid_assets": 20.0,
+                    "market_sensitivity": 0.0,
+                },
+            ],
+            "exposures": [[0.0, 0.0], [0.0, 0.0]],
+        }
         payload["target"] = {"defaulted_institutions": 1}
         result = reverse_stress_payload(payload)
         self.assertTrue(result["reverse_stress"]["attainable"])

@@ -2,7 +2,7 @@
 
 ## Current status
 
-**The original application is implemented; advanced systemic-risk features are now on the remote main branch and being verified.** The original source snapshot is preserved on branch `backup-before-agent` at initial commit `4f9c8b1e85050956482e5822314c4b13bce46d75`. Latest pushed application commit before the advanced stage was `20be96b565c1c6a5738bae2646d66d05dda681d2`. Advanced feature commits: `427d650` (policy interventions and network diagnostics), `18b7989` (dashboard and scenario comparison), and `a314632` (C++ parity and methodology documentation). Reverse-stress files and dashboard integration are included in the current changeset pending push.
+**The original application is implemented; advanced systemic-risk features are now on the remote main branch and being verified.** The original source snapshot is preserved on branch `backup-before-agent` at initial commit `4f9c8b1e85050956482e5822314c4b13bce46d75`. Latest pushed application commit before the advanced stage was `20be96b565c1c6a5738bae2646d66d05dda681d2`. Advanced feature commits: `427d650` (policy interventions and network diagnostics), `18b7989` (dashboard and scenario comparison), and `a314632` (C++ parity and methodology documentation). Reverse stress testing and the advanced dashboard are pushed in commit `b2650fe4cca5a752b66b7d049ff1e7ef45810321`.
 
 ## Completed
 
@@ -22,7 +22,7 @@
 - Added a bounded reverse-stress search to find the minimum asset shock for either a target default count or system-loss ratio.
 - Added deterministic reverse stress bisection for default-count and system-loss thresholds, including explicit unattainable outcomes; exposed `POST /api/reverse-stress` and dashboard controls.
 - Added 38 Python unit/integration tests, GitHub Actions CI, container configuration, `.env.example`, `.gitignore`, `PLAN.md`, `CHANGELOG.md`, and model/API/security/operations documentation.
-- Local verification on the current source: 22/22 Python tests passed; C++17 Release build succeeded; CTest 1/1 passed; C++ reference executable ran; Node JavaScript syntax check passed; CLI emitted valid JSON for seeded scenarios.
+- Previous pre-advanced local verification: 22/22 Python tests passed; C++17 Release build succeeded; CTest 1/1 passed; C++ reference executable ran; Node JavaScript syntax check passed; CLI emitted valid JSON for seeded scenarios.
 - Clean local clone of the prepared source snapshot was also tested earlier: Python suite, CLI smoke, C++ build, and CTest passed.
 - Common credential/private-key pattern scan found no matches. No secrets were committed.
 - Pushed all source changes using GitHub Git-data operations and non-forced, expected-head fast-forward ref updates.
@@ -32,13 +32,14 @@
 - CI run `51501482100` for the pre-advanced `20be96b` commit completed successfully.
 - CI run `51502498877` for advanced core commit `427d650` passed its C++17 job; the Python matrix was still queued/in progress at last check.
 - CI run `51502649908` was created for dashboard commit `18b7989`; it was superseded by the C++ parity commit before a full result was available.
-- CI run `51502877159` was created for C++ parity commit `a314632`; its full result is pending.
+- CI run `51502877159` for C++ parity commit `a314632` was superseded before full completion.
 - CI run `51500476211` on `4eca1dd` failed at Ruff due import ordering, typing/import modernization, and style findings. Its failure is retained in GitHub Actions history.
 - CI run `51500841637` was superseded/cancelled after a Ruff remediation push; its Python lint job exposed optional TRY style rules.
 - CI run `51501061757` was superseded/cancelled after a further lint-scope adjustment.
 - Latest full run `51501207693` on `fc0c491`: C++17 configure/build/CTest/reference job passed; Python 3.12 stopped at one Ruff I001 warning on the small root launcher. Python 3.11/3.13 had been queued or in progress. A narrow per-file exception for that one bootstrap import-order rule is being committed; the main package and tests retain Ruff checks.
 - The pre-advanced main commit had a fully green CI run. The advanced-feature commits require their own successful Python and C++ matrix confirmation.
-- The reverse-stress extension adds five focused algorithm tests plus service and HTTP integration coverage; the complete expected Python suite is 38 tests.
+- CI run `51503211169` for `b2650fe` failed on a stale C++ aggregate initializer and an import-order issue in `tests/test_service.py`. The job logs identified both causes. The C++ engine and tests are being corrected, and the reverse-stress service fixture is being replaced with a valid isolated two-bank network.
+- The advanced suite currently contains 38 Python test methods; the previous 22-test verification predates these additions and must not be reused as evidence for the current head.
 
 ## Validation limits
 
@@ -59,5 +60,6 @@
 
 ## Next steps
 
-1. Verify the latest advanced-feature Python and C++ CI matrix.
-2. Consider macro-financial feedback and sensitivity surfaces only after their assumptions and validation controls are specified.
+1. Fix and rerun the advanced CI checks, then verify the full Python suite on all supported versions.
+2. Add deterministic sensitivity surfaces for asset-price and funding shocks.
+3. Continue macro-financial feedback only after documenting the additional assumptions.
