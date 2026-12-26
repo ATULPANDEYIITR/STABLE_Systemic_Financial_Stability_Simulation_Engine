@@ -31,8 +31,8 @@ MAX_CONCURRENT_REQUESTS = 32
 SOCKET_TIMEOUT_SECONDS = 15
 DEFAULT_RATE_LIMIT_REQUESTS = 30
 DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
-MAX_RATE_LIMIT_REQUESTS = 10_000
-MAX_RATE_LIMIT_CLIENTS = 4_096
+MAX_RATE_LIMIT_REQUESTS = 1_000
+MAX_RATE_LIMIT_CLIENTS = 1_024
 
 
 class SlidingWindowRateLimiter:
@@ -49,7 +49,9 @@ class SlidingWindowRateLimiter:
         if isinstance(max_requests, bool) or not isinstance(max_requests, int):
             raise ValueError("max_requests must be an integer")
         if not 0 <= max_requests <= MAX_RATE_LIMIT_REQUESTS:
-            raise ValueError(f"max_requests must be between 0 and {MAX_RATE_LIMIT_REQUESTS}")
+            raise ValueError(
+                f"max_requests must be between 0 and {MAX_RATE_LIMIT_REQUESTS}"
+            )
         if isinstance(window_seconds, bool) or not isinstance(window_seconds, int):
             raise ValueError("window_seconds must be an integer")
         if not 1 <= window_seconds <= 86_400:
@@ -113,7 +115,10 @@ def _load_rate_limiter() -> SlidingWindowRateLimiter:
             )
         )
     except ValueError as error:
-        raise ValueError("STABLE_RATE_LIMIT_REQUESTS and STABLE_RATE_LIMIT_WINDOW_SECONDS must be integers") from error
+        raise ValueError(
+            "STABLE_RATE_LIMIT_REQUESTS and STABLE_RATE_LIMIT_WINDOW_SECONDS "
+            "must be integers"
+        ) from error
     return SlidingWindowRateLimiter(max_requests, window_seconds)
 
 
