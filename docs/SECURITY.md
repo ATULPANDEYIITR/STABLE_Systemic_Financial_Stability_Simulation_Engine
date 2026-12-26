@@ -11,7 +11,7 @@
 
 - Request bodies are limited to 1 MB.
 - JSON content type is checked before request parsing.
-- JSON parsing rejects duplicate object members, non-standard NaN/Infinity constants, and excessively nested documents with a controlled 400 response.
+- JSON parsing rejects duplicate object members, non-standard NaN/Infinity constants, and documents nested deeper than 64 levels with a controlled 400 response.
 - Aggregate network assets are bounded to preserve floating-point headroom for the supported stress multipliers and contagion calculations.
 - Institution counts, Monte Carlo run counts, rates, balance-sheet values, exposure dimensions, and finite numeric inputs are validated.
 - Static routes are allow-listed; request paths are not mapped directly to arbitrary filesystem paths.

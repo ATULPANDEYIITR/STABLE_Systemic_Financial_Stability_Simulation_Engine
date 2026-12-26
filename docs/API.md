@@ -2,7 +2,7 @@
 
 The API is served from the same origin as the dashboard. It has no authentication and is intended for local use only.
 
-All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB. The parser rejects duplicate JSON object members, non-standard `NaN`/`Infinity` constants, and excessively nested documents as `400 invalid_json`.
+All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB. The parser rejects duplicate JSON object members, non-standard `NaN`/`Infinity` constants, and documents nested deeper than 64 levels as `400 invalid_json`.
 
 ## GET /api/health
 

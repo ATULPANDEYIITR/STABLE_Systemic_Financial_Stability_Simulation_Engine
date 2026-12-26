@@ -17,6 +17,7 @@ from .service import (
 
 WEB_ROOT = Path(__file__).with_name("web")
 MAX_BODY_BYTES = 1_000_000
+MAX_JSON_DEPTH = 64
 
 
 class _InvalidJSONPayload(ValueError):
@@ -34,6 +35,21 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict:
 
 def _reject_non_standard_constant(token: str):
     raise _InvalidJSONPayload(f"non-standard JSON numeric constant: {token}")
+
+
+def _validate_json_depth(value: object) -> None:
+    """Reject valid JSON documents nested deeper than the supported limit."""
+    pending = [(value, 0)]
+    while pending:
+        current, depth = pending.pop()
+        if depth > MAX_JSON_DEPTH:
+            raise _InvalidJSONPayload(
+                f"JSON nesting exceeds the maximum depth of {MAX_JSON_DEPTH}"
+            )
+        if isinstance(current, dict):
+            pending.extend((item, depth + 1) for item in current.values())
+        elif isinstance(current, list):
+            pending.extend((item, depth + 1) for item in current)
 
 
 class StableRequestHandler(BaseHTTPRequestHandler):
@@ -108,6 +124,7 @@ class StableRequestHandler(BaseHTTPRequestHandler):
                 object_pairs_hook=_unique_json_object,
                 parse_constant=_reject_non_standard_constant,
             )
+            _validate_json_depth(payload)
             if path == "/api/compare":
                 result = compare_payload(payload)
             elif path == "/api/reverse-stress":
