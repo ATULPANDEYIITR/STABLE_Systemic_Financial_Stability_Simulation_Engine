@@ -5,10 +5,34 @@ from argparse import Namespace
 from datetime import datetime
 from pathlib import Path
 
-from stable.cli import _simulate
+from stable.cli import _backup, _simulate
 
 
 class CliReportTests(unittest.TestCase):
+    def test_database_backup_command_creates_a_consistent_snapshot(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            database = Path(temporary_directory) / "source.sqlite3"
+            backup = Path(temporary_directory) / "backup.sqlite3"
+            from stable.storage import RunStore
+
+            store = RunStore(database)
+            store.save_run(
+                "simulate",
+                {"scenario": {"name": "CLI backup"}},
+                {"stress_test": {"system_loss_to_assets": 0.1}},
+            )
+            previous = __import__("os").environ.get("STABLE_DB_PATH")
+            __import__("os").environ["STABLE_DB_PATH"] = str(database)
+            try:
+                self.assertEqual(_backup(Namespace(output=str(backup))), 0)
+            finally:
+                if previous is None:
+                    __import__("os").environ.pop("STABLE_DB_PATH", None)
+                else:
+                    __import__("os").environ["STABLE_DB_PATH"] = previous
+            restored = RunStore(backup)
+            self.assertEqual(restored.list_runs()["pagination"]["total"], 1)
+
     def test_json_export_contains_reproducible_inputs_and_run_metadata(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             output_path = Path(temporary_directory) / "stable-report.json"

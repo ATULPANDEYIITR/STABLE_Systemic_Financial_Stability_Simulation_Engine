@@ -16,6 +16,7 @@ from .monte_carlo import run_monte_carlo
 from .network_analysis import analyze_network
 from .scenarios import demo_network, scenario_presets
 from .server import serve
+from .storage import RunStore
 
 
 def _simulate(args: argparse.Namespace) -> int:
@@ -54,6 +55,13 @@ def _simulate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _backup(args: argparse.Namespace) -> int:
+    database_path = os.getenv("STABLE_DB_PATH", "data/stable.sqlite3")
+    destination = RunStore(database_path).backup(args.output)
+    print(f"Database backup written to {destination}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="stable",
@@ -71,6 +79,10 @@ def build_parser() -> argparse.ArgumentParser:
     simulate_parser.add_argument("--seed", type=int, default=42)
     simulate_parser.add_argument("--output", help="optional JSON report path")
     simulate_parser.set_defaults(handler=_simulate)
+
+    backup_parser = subparsers.add_parser("backup", help="create a consistent SQLite database backup")
+    backup_parser.add_argument("--output", required=True, help="new destination path for the backup")
+    backup_parser.set_defaults(handler=_backup)
     return parser
 
 

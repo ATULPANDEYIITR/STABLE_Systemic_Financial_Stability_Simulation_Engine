@@ -1,18 +1,24 @@
 import json
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from pathlib import Path
 
 from stable.server import StableRequestHandler
 from stable.service import demo_payload
+from stable.storage import RunStore
 
 
 class ServerIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.temp_directory = tempfile.TemporaryDirectory()
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), StableRequestHandler)
+        cls.server.run_store = RunStore(Path(cls.temp_directory.name) / "test.sqlite3")
+        cls.server.api_token = None
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base_url = f"http://127.0.0.1:{cls.server.server_address[1]}"
@@ -22,6 +28,7 @@ class ServerIntegrationTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
+        cls.temp_directory.cleanup()
 
     def test_dashboard_uses_external_assets_compatible_with_csp(self):
         with urlopen(self.base_url, timeout=2) as response:
@@ -126,6 +133,83 @@ class ServerIntegrationTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(result["summary"]["evaluated_cells"], 6)
             self.assertEqual(len(result["rows"][0]), 3)
+
+    def test_successful_simulation_is_persisted_and_retrievable(self):
+        payload = demo_payload()
+        payload["monte_carlo"]["runs"] = 3
+        request = Request(
+            f"{self.base_url}/api/simulate",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=5) as response:
+            result = json.loads(response.read())
+        self.assertEqual(result["run"]["run_type"], "simulate")
+        run_id = result["run"]["id"]
+        with urlopen(f"{self.base_url}/api/runs?limit=10", timeout=2) as response:
+            history = json.loads(response.read())
+        self.assertEqual(history["pagination"]["total"], 1)
+        self.assertEqual(history["items"][0]["id"], run_id)
+        with urlopen(f"{self.base_url}/api/runs/{run_id}", timeout=2) as response:
+            stored = json.loads(response.read())
+        self.assertEqual(stored["inputs"]["monte_carlo"]["runs"], 3)
+        self.assertEqual(stored["result"]["stress_test"]["institution_count"], 5)
+        with urlopen(f"{self.base_url}/api/audit?limit=10", timeout=2) as response:
+            audit = json.loads(response.read())
+        self.assertTrue(any(item["event_type"] == "simulation.created" for item in audit["items"]))
+
+    def test_bearer_token_protects_compute_and_history_routes(self):
+        self.server.api_token = "t" * 48
+        try:
+            payload = demo_payload()
+            payload["monte_carlo"]["runs"] = 2
+            body = json.dumps(payload).encode("utf-8")
+            request = Request(
+                f"{self.base_url}/api/simulate",
+                data=body,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(HTTPError) as denied:
+                urlopen(request, timeout=2)
+            self.assertEqual(denied.exception.code, 401)
+
+            authorized = Request(
+                f"{self.base_url}/api/simulate",
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + self.server.api_token,
+                },
+                method="POST",
+            )
+            with urlopen(authorized, timeout=5) as response:
+                result = json.loads(response.read())
+            self.assertIn("run", result)
+            history_request = Request(
+                f"{self.base_url}/api/runs",
+                headers={"Authorization": "Bearer " + self.server.api_token},
+            )
+            with urlopen(history_request, timeout=2) as response:
+                self.assertEqual(json.loads(response.read())["pagination"]["total"], 1)
+        finally:
+            self.server.api_token = None
+
+    def test_auth_status_and_health_report_storage_readiness(self):
+        with urlopen(f"{self.base_url}/api/auth/status", timeout=2) as response:
+            self.assertFalse(json.loads(response.read())["authentication_required"])
+        with urlopen(f"{self.base_url}/api/health", timeout=2) as response:
+            health = json.loads(response.read())
+        self.assertEqual(health["storage"], "ready")
+
+    def test_history_query_validation_and_missing_run(self):
+        with self.assertRaises(HTTPError) as invalid:
+            urlopen(f"{self.base_url}/api/runs?limit=500", timeout=2)
+        self.assertEqual(invalid.exception.code, 400)
+        with self.assertRaises(HTTPError) as missing:
+            urlopen(f"{self.base_url}/api/runs/not-a-valid-id", timeout=2)
+        self.assertEqual(missing.exception.code, 404)
 
     def test_strict_json_rejects_ambiguous_and_malformed_documents(self):
         invalid_documents = (

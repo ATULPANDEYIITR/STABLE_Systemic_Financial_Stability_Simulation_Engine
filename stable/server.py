@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hmac
 import json
+import os
+import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from .service import (
     compare_payload,
@@ -14,6 +17,7 @@ from .service import (
     run_payload,
     sensitivity_payload,
 )
+from .storage import RunStore
 
 WEB_ROOT = Path(__file__).with_name("web")
 MAX_BODY_BYTES = 1_000_000
@@ -77,13 +81,66 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         self._send(status, body, "application/json; charset=utf-8")
 
     def do_GET(self) -> None:
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
+        store = getattr(self.server, "run_store", None)
         if path == "/api/health":
-            self._json(200, {"status": "ok", "service": "STABLE", "version": "1.0.0"})
+            ready = bool(store and store.ping())
+            self._json(
+                200 if ready else 503,
+                {
+                    "status": "ok" if ready else "degraded",
+                    "service": "STABLE",
+                    "version": "1.0.0",
+                    "storage": "ready" if ready else "unavailable",
+                },
+            )
+            return
+        if path == "/api/auth/status":
+            self._json(
+                200,
+                {"authentication_required": bool(getattr(self.server, "api_token", None))},
+            )
             return
         if path == "/api/demo":
             self._json(200, demo_payload())
             return
+        if path == "/api/runs" or path == "/api/audit" or path.startswith("/api/runs/"):
+            if not self._authorized():
+                return
+            if store is None:
+                self._json(503, {"error": "storage_unavailable", "message": "Run history storage is unavailable."})
+                return
+            try:
+                query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=False)
+                if path == "/api/runs":
+                    limit = int(query.get("limit", ["20"])[0])
+                    offset = int(query.get("offset", ["0"])[0])
+                    run_type = query.get("type", [None])[0] or None
+                    search = query.get("q", [None])[0]
+                    result = store.list_runs(limit=limit, offset=offset, run_type=run_type, query=search)
+                    store.record_event("simulation.history.listed", details={"limit": limit, "offset": offset})
+                    self._json(200, result)
+                    return
+                if path == "/api/audit":
+                    limit = int(query.get("limit", ["50"])[0])
+                    offset = int(query.get("offset", ["0"])[0])
+                    self._json(200, store.list_audit(limit=limit, offset=offset))
+                    return
+                run_id = path.rsplit("/", 1)[-1]
+                record = store.get_run(run_id)
+                if record is None:
+                    self._json(404, {"error": "not_found", "message": "The requested run was not found."})
+                    return
+                store.record_event("simulation.viewed", run_id=run_id)
+                self._json(200, record)
+                return
+            except ValueError as error:
+                self._json(400, {"error": "invalid_input", "message": str(error)})
+                return
+            except sqlite3.Error:
+                self._json(503, {"error": "storage_unavailable", "message": "Run history storage is temporarily unavailable."})
+                return
         if path == "/":
             target = WEB_ROOT / "index.html"
         elif path in {"/app.js", "/styles.css"}:
@@ -101,10 +158,37 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         )
         self._send(200, body, content_type)
 
+    def _authorized(self) -> bool:
+        expected = getattr(self.server, "api_token", None)
+        if not expected:
+            return True
+        authorization = self.headers.get("Authorization", "")
+        scheme, separator, supplied = authorization.partition(" ")
+        if separator and scheme.lower() == "bearer" and hmac.compare_digest(supplied, expected):
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", "Bearer")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        if path not in {"/api/simulate", "/api/compare", "/api/reverse-stress", "/api/sensitivity"}:
+        run_types = {
+            "/api/simulate": ("simulate", run_payload),
+            "/api/compare": ("compare", compare_payload),
+            "/api/reverse-stress": ("reverse-stress", reverse_stress_payload),
+            "/api/sensitivity": ("sensitivity", sensitivity_payload),
+        }
+        if path not in run_types:
             self._json(404, {"error": "not_found", "message": "The requested resource was not found."})
+            return
+        if not self._authorized():
+            return
+        store = getattr(self.server, "run_store", None)
+        if store is None:
+            self._json(503, {"error": "storage_unavailable", "message": "Run history storage is unavailable."})
             return
         media_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
         if media_type != "application/json":
@@ -125,14 +209,8 @@ class StableRequestHandler(BaseHTTPRequestHandler):
                 parse_constant=_reject_non_standard_constant,
             )
             _validate_json_depth(payload)
-            if path == "/api/compare":
-                result = compare_payload(payload)
-            elif path == "/api/reverse-stress":
-                result = reverse_stress_payload(payload)
-            elif path == "/api/sensitivity":
-                result = sensitivity_payload(payload)
-            else:
-                result = run_payload(payload)
+            run_type, handler = run_types[path]
+            result = handler(payload)
         except (
             UnicodeDecodeError,
             json.JSONDecodeError,
@@ -145,7 +223,8 @@ class StableRequestHandler(BaseHTTPRequestHandler):
                     "error": "invalid_json",
                     "message": (
                         "Request body must be well-formed UTF-8 JSON without duplicate "
-                        "object members or non-finite numeric constants."
+                        "object members or non-finite numeric constants, and nested no "
+                        "deeper than 64 levels."
                     ),
                 },
             )
@@ -156,14 +235,27 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         except (ArithmeticError, OverflowError):
             self._json(422, {"error": "calculation_error", "message": "The simulation could not be calculated from these inputs."})
             return
+        try:
+            summary = store.save_run(run_type, payload, result)
+        except (sqlite3.Error, OSError, ValueError):
+            self._json(503, {"error": "storage_unavailable", "message": "The result could not be saved to run history."})
+            return
+        result["run"] = summary
         self._json(200, result)
 
 
 def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
     if not 0 <= port <= 65535:
         raise ValueError("port must be between 0 and 65535")
+    api_token = os.getenv("STABLE_API_TOKEN", "")
+    if api_token and len(api_token) < 32:
+        raise ValueError("STABLE_API_TOKEN must contain at least 32 characters")
+    database_path = os.getenv("STABLE_DB_PATH", "data/stable.sqlite3")
+    store = RunStore(database_path)
     server = ThreadingHTTPServer((host, port), StableRequestHandler)
     server.daemon_threads = True
+    server.run_store = store
+    server.api_token = api_token or None
     print(f"STABLE dashboard running at http://{host}:{server.server_address[1]}")
     print("Press Ctrl+C to stop. Keep this demo server on a trusted network.")
     try:
