@@ -5,7 +5,7 @@
 - The built-in server binds to `127.0.0.1` by default.
 - Binding to any non-loopback host requires `STABLE_API_TOKEN` (minimum 32 characters); an unprotected `0.0.0.0`/LAN bind is rejected at startup.
 - The HTTP server caps concurrent request workers at 32, uses a 64-connection listener backlog, and applies a 15-second socket timeout.
-- Authenticated simulation, comparison, reverse-stress, and sensitivity POST requests are limited by a bounded in-memory sliding window: 30 requests per connecting IP per 60 seconds by default. Exceeding the limit returns HTTP 429 and a Retry-After header.
+- Simulation, comparison, reverse-stress, and sensitivity POST requests are limited by a bounded in-memory sliding window after any configured authentication check: 30 requests per connecting IP per 60 seconds by default. Exceeding the limit returns HTTP 429 and a Retry-After header.
 - Rate-limit state is process-local and resets on restart. When all callers connect through one reverse proxy, they share the proxy's source-IP bucket; the server deliberately does not trust arbitrary X-Forwarded-For headers.
 - The production Compose overlay places Caddy in front of STABLE for HTTPS termination and keeps the application port on host loopback.
 - When `STABLE_API_TOKEN` is configured, it must contain at least 32 characters and is checked using a constant-time comparison.
@@ -17,7 +17,7 @@ Do not expose the built-in HTTP server directly to the public internet. Use the 
 
 ## Implemented controls
 
-- Authenticated calculation POSTs are rate-limited per connecting IP; the limiter stores bounded in-memory state and rejects excess requests before reading or calculating the request body.
+- Calculation POSTs are rate-limited per connecting IP after any configured authentication check; the limiter stores bounded in-memory state and rejects excess requests before reading or calculating the request body.
 - Request bodies are limited to 1 MB.
 - JSON parsing rejects duplicate object members, non-standard NaN/Infinity constants, and documents nested deeper than 64 levels.
 - Aggregate network assets are bounded to preserve floating-point headroom.
