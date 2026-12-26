@@ -9,7 +9,7 @@ The application uses the Python standard library and SQLite. It does not load `.
 | `STABLE_HOST` | `127.0.0.1` | HTTP bind address |
 | `STABLE_PORT` | `8765` | HTTP port |
 | `STABLE_DB_PATH` | `data/stable.sqlite3` | SQLite database path |
-| `STABLE_API_TOKEN` | empty | Optional bearer token; when set, must contain at least 32 characters |
+| `STABLE_API_TOKEN` | empty | Optional on loopback; required for non-loopback binds; minimum 32 characters |
 
 An empty API token keeps loopback-only development convenient. Binding to a non-loopback host requires a unique token of at least 32 characters and the service should remain behind HTTPS. This is a single shared-token access mode, not multi-user identity or role-based access control. The server caps concurrent workers at 32 and applies a 15-second socket timeout.
 
