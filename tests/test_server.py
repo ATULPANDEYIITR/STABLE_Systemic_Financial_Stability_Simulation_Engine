@@ -2,10 +2,10 @@ import json
 import tempfile
 import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
-from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 
 from stable.server import (
