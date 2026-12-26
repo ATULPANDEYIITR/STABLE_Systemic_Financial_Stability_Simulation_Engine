@@ -10,10 +10,10 @@ The application uses the Python standard library and SQLite. It does not load `.
 | `STABLE_PORT` | `8765` | HTTP port |
 | `STABLE_DB_PATH` | `data/stable.sqlite3` | SQLite database path |
 | `STABLE_API_TOKEN` | empty | Optional on loopback; required for non-loopback binds; minimum 32 characters |
-| `STABLE_RATE_LIMIT_REQUESTS` | `30` | Maximum authenticated calculation POSTs per connecting IP during the window; `0` disables |
+| `STABLE_RATE_LIMIT_REQUESTS` | `30` | Maximum calculation POSTs per connecting IP during the window; `0` disables; valid range 0–1000 |
 | `STABLE_RATE_LIMIT_WINDOW_SECONDS` | `60` | Sliding-window duration in seconds; valid range 1–86400 |
 
-An empty API token keeps loopback-only development convenient. Binding to a non-loopback host requires a unique token of at least 32 characters and the service should remain behind HTTPS. This is a single shared-token access mode, not multi-user identity or role-based access control. The server caps concurrent workers at 32 and applies a 15-second socket timeout. Authenticated calculation POSTs are limited to 30 per connecting IP per 60-second sliding window by default; a rejected call returns HTTP 429 with `Retry-After`. The limit and window are configurable with the variables above. Setting the request limit to 0 disables it and is not recommended for network-facing environments.
+An empty API token keeps loopback-only development convenient. Binding to a non-loopback host requires a unique token of at least 32 characters and the service should remain behind HTTPS. This is a single shared-token access mode, not multi-user identity or role-based access control. The server caps concurrent workers at 32 and applies a 15-second socket timeout. Calculation POSTs are limited to 30 per connecting IP per 60-second sliding window by default, after any configured token check; a rejected call returns HTTP 429 with `Retry-After`. The limit and window are configurable with the variables above. Setting the request limit to 0 disables it and is not recommended for network-facing environments.
 
 Generate a token:
 
