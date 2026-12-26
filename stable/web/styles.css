@@ -56,3 +56,28 @@
 .heat-key.heat-level-5{background:#d36b55}
 @media(max-width:950px){.sensitivity-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.sensitivity-controls{grid-template-columns:1fr 1fr}.sensitivity-chart-wrap{height:290px}.sensitivity-legend{gap:4px;font-size:8px}.heat-key{width:13px}}
+
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.access-button{white-space:nowrap}
+.history-panel{margin-top:16px}
+.history-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) minmax(170px,220px) auto;gap:9px;margin:16px 0}
+.history-toolbar input,.history-toolbar select,.auth-dialog input{min-width:0;background:#0b192b;color:#dce8f8;border:1px solid var(--line);border-radius:6px;padding:9px 11px;font-size:11px}
+.history-table-wrap{overflow-x:auto}
+.history-table{width:100%;border-collapse:collapse;min-width:690px}
+.history-table th,.history-table td{padding:11px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:10px;white-space:nowrap}
+.history-table th{color:#8ea1bc;font:9px var(--mono);letter-spacing:.8px;text-transform:uppercase}
+.history-table td{color:#c3d2e6}
+.history-open{padding:6px 9px;font-size:10px}
+.history-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:var(--muted);font-size:10px}
+.history-detail{max-height:460px;overflow:auto;margin:16px 0 0;padding:15px;border:1px solid var(--line);border-radius:8px;background:#07111f;color:#c3d2e6;font:10px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.auth-dialog{width:min(440px,calc(100% - 32px));padding:0;border:1px solid rgba(93,215,220,.32);border-radius:12px;background:#101e31;color:var(--text);box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.auth-dialog::backdrop{background:rgba(2,8,17,.76);backdrop-filter:blur(5px)}
+.auth-dialog form{display:grid;gap:12px;padding:25px}
+.auth-dialog h2{font-size:23px;margin:0}
+.auth-dialog p{font-size:11px;color:#9cafc8;margin:0;line-height:1.6}
+.auth-dialog label{font-size:11px;color:#c6d3e5}
+.auth-dialog input{width:100%;font-size:13px}
+.auth-dialog .button{width:100%;margin-top:5px}
+.auth-footnote{font-size:9px!important}
+@media(max-width:950px){.history-toolbar{grid-template-columns:1fr 1fr}.history-toolbar button{grid-column:1/-1}}
+@media(max-width:620px){.history-toolbar{grid-template-columns:1fr}.history-toolbar button{grid-column:auto}.history-pagination{font-size:9px}.access-button{font-size:9px;padding:7px}}

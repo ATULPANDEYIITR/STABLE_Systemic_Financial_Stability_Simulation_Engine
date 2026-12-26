@@ -6,6 +6,7 @@ import json
 import os
 import sqlite3
 import uuid
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -43,9 +44,18 @@ class RunStore:
         connection.execute("PRAGMA busy_timeout = 5000")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
+
     def _initialize(self) -> None:
         new_database = not self.path.exists()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.execute("PRAGMA synchronous = FULL")
             version = connection.execute("PRAGMA user_version").fetchone()[0]
@@ -148,7 +158,7 @@ class RunStore:
         }
         payload_json = _json_dump(payload)
         result_json = _json_dump(result)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 INSERT INTO simulation_runs (
@@ -209,7 +219,7 @@ class RunStore:
             clauses.append("scenario_name LIKE ? ESCAPE '\\\\'")
             parameters.append(f"%{escaped}%")
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        with self._connect() as connection:
+        with self._connection() as connection:
             total = connection.execute(
                 "SELECT COUNT(*) FROM simulation_runs" + where, parameters
             ).fetchone()[0]
@@ -227,7 +237,7 @@ class RunStore:
     def get_run(self, run_id: str) -> dict | None:
         if len(run_id) != 32 or any(character not in "0123456789abcdef" for character in run_id):
             return None
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT * FROM simulation_runs WHERE id = ?", (run_id,)
             ).fetchone()
@@ -248,7 +258,7 @@ class RunStore:
     ) -> None:
         if not event_type or len(event_type) > 80:
             raise ValueError("event_type must contain between 1 and 80 characters")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 INSERT INTO audit_events (created_at, event_type, run_id, details_json)
@@ -262,7 +272,7 @@ class RunStore:
             raise ValueError("limit must be an integer between 1 and 100")
         if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= 100_000:
             raise ValueError("offset must be an integer between 0 and 100000")
-        with self._connect() as connection:
+        with self._connection() as connection:
             total = connection.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0]
             rows = connection.execute(
                 """
@@ -286,7 +296,7 @@ class RunStore:
         }
 
     def ping(self) -> bool:
-        with self._connect() as connection:
+        with self._connection() as connection:
             return connection.execute("SELECT 1").fetchone()[0] == 1
 
     def backup(self, destination: str | Path) -> Path:
@@ -296,7 +306,7 @@ class RunStore:
             raise ValueError("backup destination must differ from the live database")
         if target.exists():
             raise FileExistsError(f"backup destination already exists: {target}")
-        with self._connect() as source, sqlite3.connect(target) as output:
+        with self._connection() as source, sqlite3.connect(target) as output:
             source.backup(output)
         if os.name != "nt":
             try:

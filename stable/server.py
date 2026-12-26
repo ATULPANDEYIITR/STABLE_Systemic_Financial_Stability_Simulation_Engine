@@ -85,7 +85,10 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
         store = getattr(self.server, "run_store", None)
         if path == "/api/health":
-            ready = bool(store and store.ping())
+            try:
+                ready = bool(store and store.ping())
+            except sqlite3.Error:
+                ready = False
             self._json(
                 200 if ready else 503,
                 {
