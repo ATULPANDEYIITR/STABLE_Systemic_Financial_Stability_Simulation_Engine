@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import json
 import os
 import sqlite3
@@ -42,6 +42,7 @@ class RunStore:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 5000")
+        connection.execute("PRAGMA synchronous = FULL")
         return connection
 
     @contextmanager
@@ -216,8 +217,8 @@ class RunStore:
             parameters.append(run_type)
         if query:
             escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            clauses.append("scenario_name LIKE ? ESCAPE '\\\\'")
-            parameters.append(f"%{escaped}%")
+            clauses.append("instr(lower(scenario_name), lower(?)) > 0")
+            parameters.append(query)
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         with self._connection() as connection:
             total = connection.execute(
@@ -306,7 +307,7 @@ class RunStore:
             raise ValueError("backup destination must differ from the live database")
         if target.exists():
             raise FileExistsError(f"backup destination already exists: {target}")
-        with self._connection() as source, sqlite3.connect(target) as output:
+        with closing(sqlite3.connect(target)) as output, self._connection() as source:
             source.backup(output)
         if os.name != "nt":
             try:
