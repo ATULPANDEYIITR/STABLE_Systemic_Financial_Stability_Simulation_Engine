@@ -3,9 +3,9 @@ import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from pathlib import Path
 
 from stable.server import StableRequestHandler
 from stable.service import demo_payload
