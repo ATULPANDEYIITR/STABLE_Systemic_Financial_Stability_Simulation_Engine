@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Bounded in-memory per-IP sliding-window rate limiting for authenticated calculation POST endpoints, with configurable request/window settings and HTTP 429 Retry-After responses.
 - SQLite-backed persistent storage for simulation, comparison, reverse-stress, and sensitivity runs.
 - Paginated/filterable run history, run detail retrieval, and persisted audit events.
 - Optional shared Bearer-token protection for simulation and history endpoints, with tab-scoped dashboard token handling.
