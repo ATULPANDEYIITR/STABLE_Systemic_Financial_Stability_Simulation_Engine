@@ -4,7 +4,7 @@ The API is served from the same origin as the dashboard. It uses optional shared
 
 All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB. The parser rejects duplicate JSON object members, non-standard `NaN`/`Infinity` constants, and documents nested deeper than 64 levels as `400 invalid_json`.
 
-Authenticated calculation POST routes are rate-limited per connecting IP. The default is 30 requests per 60 seconds; configure `STABLE_RATE_LIMIT_REQUESTS` and `STABLE_RATE_LIMIT_WINDOW_SECONDS`. Setting the request count to 0 disables this control and is not recommended for network-accessible deployments. A rejected request returns `429 rate_limited` with a `Retry-After` header.
+Calculation POST routes are rate-limited per connecting IP, after any configured Bearer-token check. The default is 30 requests per 60 seconds; configure `STABLE_RATE_LIMIT_REQUESTS` (0–1000) and `STABLE_RATE_LIMIT_WINDOW_SECONDS` (1–86400). Setting the request count to 0 disables this control and is not recommended for network-accessible deployments. A rejected request returns `429 rate_limited` with a `Retry-After` header.
 
 ## GET /api/health
 
