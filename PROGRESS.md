@@ -4,7 +4,7 @@
 
 The original application now includes the systemic-risk engine, dashboard, JSON API, Monte Carlo analysis, network diagnostics, scenario comparison, reverse stress testing, sensitivity surfaces, C++17 reference implementation, and automated Python/C++ CI.
 
-The current development branch extends the application with durable run history, audit events, optional shared-token protection, online database backups, and a persistent HTTPS container deployment profile.
+The current development branch extends the application with durable run history, audit events, optional shared-token protection, bounded per-IP rate limiting for calculation requests, online database backups, and a persistent HTTPS container deployment profile.
 
 ## Current branch and pull request
 
@@ -22,6 +22,7 @@ The current development branch extends the application with durable run history,
 - Paginated run history, filtering by run type, scenario-name substring search, and record detail retrieval.
 - Audit events for run creation, history listing, and run viewing.
 - Optional shared Bearer-token protection for calculation, run-history, and audit endpoints.
+- Bounded in-memory sliding-window rate limit for authenticated calculation POSTs, defaulting to 30 requests per connecting IP per 60 seconds; excess requests receive HTTP 429 and Retry-After.
 - Browser token prompt using tab-scoped session storage.
 - SQLite online backup command: `python main.py backup --output <new-file>`.
 - Persistent Docker data volume and a Caddy HTTPS production overlay.
@@ -38,7 +39,7 @@ The persistent/deployment feature set introduced new tests and a production Comp
 
 ## Deployment boundary
 
-The production Compose profile is prepared but not deployed to a public host. A real domain, DNS records, Docker host, and unique `STABLE_API_TOKEN` must be supplied by the operator. The included token is a single shared access secret; multi-user identity, RBAC, SSO, rate limiting, horizontal scaling, market-data integration, and formal regulatory certification are not implemented.
+The production Compose profile is prepared but not deployed to a public host. A real domain, DNS records, Docker host, and unique `STABLE_API_TOKEN` must be supplied by the operator. The included token is a single shared access secret; multi-user identity, RBAC, SSO, distributed or identity-aware rate quotas, horizontal scaling, market-data integration, and formal regulatory certification are not implemented. The in-memory IP limiter resets on restart; behind one reverse proxy, all proxied requests share that proxy's bucket.
 
 SQLite is intended for one application instance with a persistent local volume. Do not mount the same database file into multiple application replicas. The SQLite database is not encrypted at rest; use encrypted host storage and protected backups when required.
 
@@ -50,3 +51,4 @@ SQLite is intended for one application instance with a persistent local volume. 
 4. Perform a browser end-to-end check for token entry, simulation submission, saved-run history, and retrieval.
 5. Test backup and restore on the actual persistent data volume.
 6. Before institutional multi-user use, integrate a managed identity provider and role-based authorization.
+7. Validate the rate limit under the actual reverse-proxy topology; decide whether a distributed store and per-user quotas are required.
