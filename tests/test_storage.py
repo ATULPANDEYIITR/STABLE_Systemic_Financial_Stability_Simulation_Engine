@@ -46,6 +46,8 @@ class RunStoreTests(unittest.TestCase):
         filtered = self.store.list_runs(limit=1, offset=1, query="a", run_type="simulate")
         self.assertEqual(filtered["pagination"]["total"], 2)
         self.assertEqual(len(filtered["items"]), 1)
+        literal_wildcard = self.store.list_runs(query="%")
+        self.assertEqual(literal_wildcard["pagination"]["total"], 0)
         with self.assertRaisesRegex(ValueError, "between 1 and 100"):
             self.store.list_runs(limit=101)
 

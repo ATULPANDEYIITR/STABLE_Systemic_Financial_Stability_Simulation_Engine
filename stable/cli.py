@@ -56,7 +56,9 @@ def _simulate(args: argparse.Namespace) -> int:
 
 
 def _backup(args: argparse.Namespace) -> int:
-    database_path = os.getenv("STABLE_DB_PATH", "data/stable.sqlite3")
+    database_path = Path(os.getenv("STABLE_DB_PATH", "data/stable.sqlite3"))
+    if not database_path.is_file():
+        raise FileNotFoundError(f"STABLE database does not exist: {database_path}")
     destination = RunStore(database_path).backup(args.output)
     print(f"Database backup written to {destination}")
     return 0
