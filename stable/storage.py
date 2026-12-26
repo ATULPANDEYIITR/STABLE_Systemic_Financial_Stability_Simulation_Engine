@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import sqlite3
 import uuid
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -45,7 +45,7 @@ class RunStore:
         connection.execute("PRAGMA synchronous = FULL")
         return connection
 
-    @contextlib.contextmanager
+    @contextmanager
     def _connection(self):
         connection = self._connect()
         try:
@@ -306,7 +306,7 @@ class RunStore:
             raise ValueError("backup destination must differ from the live database")
         if target.exists():
             raise FileExistsError(f"backup destination already exists: {target}")
-        with contextlib.closing(sqlite3.connect(target)) as output, self._connection() as source:
+        with closing(sqlite3.connect(target)) as output, self._connection() as source:
             source.backup(output)
         if os.name != "nt":
             try:
