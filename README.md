@@ -136,6 +136,33 @@ The application reads STABLE_HOST and STABLE_PORT when starting the default serv
 
 The local API limits request bodies to 1 MB, the network to 50 institutions, and each Monte Carlo request to 5,000 runs. Inputs are validated for finite values, valid rates, matrix dimensions, unique IDs, non-negative exposures, balance-sheet consistency, and aggregate floating-point headroom.
 
+## Persistent history and deployment security
+
+STABLE stores completed stress simulations, scenario comparisons, reverse-stress searches, and sensitivity surfaces in a local SQLite database. Run history supports pagination, run-type filtering, scenario-name search, and retrieval of the original inputs and complete outputs. Creation and viewing activity is recorded in an audit-event table.
+
+The server can require a shared Bearer token by setting `STABLE_API_TOKEN` to a unique value of at least 32 characters. The dashboard prompts for the token and keeps it only in the current browser tab's session storage. Generate a token with:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Create a consistent online database backup with:
+
+```powershell
+python main.py backup --output backups/stable-backup.sqlite3
+```
+
+For container deployment, the base Compose file persists data in a named volume. The production overlay adds Caddy HTTPS termination and requires `STABLE_DOMAIN` and `STABLE_API_TOKEN` in `.env`:
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env with a real DNS name and a generated token.
+docker compose -f compose.yaml -f compose.production.yaml config
+docker compose -f compose.yaml -f compose.production.yaml up --build -d
+```
+
+See [Operations](docs/OPERATIONS.md), [API](docs/API.md), and [Security](docs/SECURITY.md) for setup, backups, API access, and deployment boundaries. The shared token is a single-operator access control, not per-user RBAC; use a managed identity provider for multi-user deployments.
+
 ## C++17 reference engine
 
 The C++ implementation is a deterministic reference for the same core direct-loss and contagion mechanics. It intentionally does not duplicate the Python Monte Carlo service or browser application.

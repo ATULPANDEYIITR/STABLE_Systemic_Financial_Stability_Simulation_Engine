@@ -1,12 +1,36 @@
 # Local API reference
 
-The API is served from the same origin as the dashboard. It has no authentication and is intended for local use only.
+The API is served from the same origin as the dashboard. It uses optional shared Bearer-token authentication: when `STABLE_API_TOKEN` is set, simulation endpoints and run-history/audit endpoints require `Authorization: Bearer <token>`. Health, auth-status, and synthetic demo endpoints remain public.
 
 All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB. The parser rejects duplicate JSON object members, non-standard `NaN`/`Infinity` constants, and documents nested deeper than 64 levels as `400 invalid_json`.
 
 ## GET /api/health
 
-Returns service status and version.
+Returns service status, version, and SQLite readiness. A degraded storage state returns HTTP 503.
+
+## GET /api/auth/status
+
+Returns `{"authentication_required": true|false}`. The token value is never returned.
+
+## GET /api/runs
+
+Lists saved runs, newest first. Requires authentication when `STABLE_API_TOKEN` is configured.
+
+Query parameters: `limit` (1–100, default 20), `offset` (0–100000, default 0), `type` (one of `simulate`, `compare`, `reverse-stress`, `sensitivity`), and `q` (scenario-name substring, up to 80 characters).
+
+## GET /api/runs/{id}
+
+Returns the saved run summary, original `inputs`, and full `result`. IDs are 32-character lowercase hexadecimal UUID values. Requires authentication when configured.
+
+## GET /api/audit
+
+Returns persisted audit events with `limit` (1–100) and `offset` (0–100000). Requires authentication when configured.
+
+## Saved run responses
+
+Every successful simulation POST response retains its existing fields and adds a `run` object containing the stored run ID, UTC creation time, run type, scenario name, system loss-to-assets ratio, and default count.
+
+The application saves inputs and results transactionally before returning success. If the database write fails, the API returns `503 storage_unavailable` rather than reporting an unpersisted run as complete.
 
 ## GET /api/demo
 

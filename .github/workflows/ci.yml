@@ -35,6 +35,13 @@ jobs:
         run: ruff check stable main.py tests
       - name: Check dashboard JavaScript syntax
         run: node --check stable/web/app.js
+      - name: Validate Docker Compose configurations
+        env:
+          STABLE_DOMAIN: stable.example.test
+          STABLE_API_TOKEN: ci-validation-token-that-is-long-enough-123456789
+        run: |
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.yaml -f compose.production.yaml config --quiet
       - name: Compile Python modules
         run: python -m compileall -q stable main.py tests
       - name: Run unit and integration tests
