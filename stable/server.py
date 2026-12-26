@@ -72,9 +72,9 @@ class SlidingWindowRateLimiter:
         if self.max_requests == 0:
             return True, 0
 
-        now = self._clock()
-        cutoff = now - self.window_seconds
         with self._lock:
+            now = self._clock()
+            cutoff = now - self.window_seconds
             expired_keys = []
             for key, timestamps in self._buckets.items():
                 while timestamps and timestamps[0] <= cutoff:
