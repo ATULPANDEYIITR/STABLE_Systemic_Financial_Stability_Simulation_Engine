@@ -7,9 +7,45 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from stable.server import StableRequestHandler, _is_loopback_host
+from stable.server import SlidingWindowRateLimiter, StableRequestHandler, _is_loopback_host
 from stable.service import demo_payload
 from stable.storage import RunStore
+
+
+class SlidingWindowRateLimiterTests(unittest.TestCase):
+    def test_enforces_sliding_window_and_isolates_clients(self):
+        now = [100.0]
+        limiter = SlidingWindowRateLimiter(2, 10, clock=lambda: now[0])
+
+        self.assertEqual(limiter.check("192.0.2.1"), (True, 0))
+        self.assertEqual(limiter.check("192.0.2.1"), (True, 0))
+        allowed, retry_after = limiter.check("192.0.2.1")
+        self.assertFalse(allowed)
+        self.assertEqual(retry_after, 10)
+        self.assertEqual(limiter.check("192.0.2.2"), (True, 0))
+
+        now[0] = 110.0
+        self.assertEqual(limiter.check("192.0.2.1"), (True, 0))
+
+    def test_client_state_is_bounded_and_zero_disables_limiting(self):
+        now = [10.0]
+        limiter = SlidingWindowRateLimiter(
+            1, 60, max_clients=2, clock=lambda: now[0]
+        )
+        self.assertEqual(limiter.check("client-a"), (True, 0))
+        self.assertEqual(limiter.check("client-b"), (True, 0))
+        self.assertEqual(limiter.check("client-c"), (True, 0))
+        self.assertLessEqual(len(limiter._buckets), 2)
+
+        disabled = SlidingWindowRateLimiter(0, 60)
+        self.assertEqual(disabled.check("client-a"), (True, 0))
+        self.assertEqual(disabled.check("client-a"), (True, 0))
+
+    def test_rejects_invalid_configuration(self):
+        with self.assertRaisesRegex(ValueError, "max_requests"):
+            SlidingWindowRateLimiter(-1, 60)
+        with self.assertRaisesRegex(ValueError, "window_seconds"):
+            SlidingWindowRateLimiter(5, 0)
 
 
 class ServerConfigurationTests(unittest.TestCase):
@@ -41,6 +77,7 @@ class ServerIntegrationTests(unittest.TestCase):
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), StableRequestHandler)
         cls.server.run_store = RunStore(Path(cls.temp_directory.name) / "test.sqlite3")
         cls.server.api_token = None
+        cls.server.rate_limiter = SlidingWindowRateLimiter(0, 60)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base_url = f"http://127.0.0.1:{cls.server.server_address[1]}"
@@ -224,6 +261,37 @@ class ServerIntegrationTests(unittest.TestCase):
                 self.assertEqual(json.loads(response.read())["pagination"]["total"], 1)
         finally:
             self.server.api_token = None
+
+    def test_compute_post_returns_429_and_retry_after_when_limited(self):
+        self.server.rate_limiter = SlidingWindowRateLimiter(1, 60)
+        try:
+            payload = demo_payload()
+            payload["monte_carlo"]["runs"] = 2
+            body = json.dumps(payload).encode("utf-8")
+
+            first = Request(
+                f"{self.base_url}/api/simulate",
+                data=body,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(first, timeout=5) as response:
+                self.assertEqual(response.status, 200)
+
+            second = Request(
+                f"{self.base_url}/api/simulate",
+                data=body,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(HTTPError) as limited:
+                urlopen(second, timeout=2)
+            self.assertEqual(limited.exception.code, 429)
+            self.assertGreaterEqual(int(limited.exception.headers["Retry-After"]), 1)
+            error = json.loads(limited.exception.read())
+            self.assertEqual(error["error"], "rate_limited")
+        finally:
+            self.server.rate_limiter = SlidingWindowRateLimiter(0, 60)
 
     def test_auth_status_and_health_report_storage_readiness(self):
         with urlopen(f"{self.base_url}/api/auth/status", timeout=2) as response:
