@@ -10,7 +10,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-
 SCHEMA_VERSION = 1
 RUN_TYPES = {"simulate", "compare", "reverse-stress", "sensitivity"}
 

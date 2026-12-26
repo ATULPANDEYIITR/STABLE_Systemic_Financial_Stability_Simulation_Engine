@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from stable.server import _is_loopback_host, StableRequestHandler
+from stable.server import StableRequestHandler, _is_loopback_host
 from stable.service import demo_payload
 from stable.storage import RunStore
 
