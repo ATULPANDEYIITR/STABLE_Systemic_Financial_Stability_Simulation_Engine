@@ -5,9 +5,15 @@ import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
+from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 
-from stable.server import SlidingWindowRateLimiter, StableRequestHandler, _is_loopback_host
+from stable.server import (
+    SlidingWindowRateLimiter,
+    StableRequestHandler,
+    _is_loopback_host,
+    _load_rate_limiter,
+)
 from stable.service import demo_payload
 from stable.storage import RunStore
 
@@ -44,11 +50,37 @@ class SlidingWindowRateLimiterTests(unittest.TestCase):
     def test_rejects_invalid_configuration(self):
         with self.assertRaisesRegex(ValueError, "max_requests"):
             SlidingWindowRateLimiter(-1, 60)
+        with self.assertRaisesRegex(ValueError, "max_requests"):
+            SlidingWindowRateLimiter(1_001, 60)
         with self.assertRaisesRegex(ValueError, "window_seconds"):
             SlidingWindowRateLimiter(5, 0)
 
+    def test_concurrent_requests_cannot_exceed_the_limit(self):
+        limiter = SlidingWindowRateLimiter(5, 60)
+        with ThreadPoolExecutor(max_workers=16) as executor:
+            results = list(executor.map(limiter.check, ["same-client"] * 64))
+        self.assertEqual(sum(allowed for allowed, _ in results), 5)
+
 
 class ServerConfigurationTests(unittest.TestCase):
+    def test_rate_limit_environment_is_loaded_and_validated(self):
+        from unittest.mock import patch
+
+        with patch.dict(
+            "os.environ",
+            {
+                "STABLE_RATE_LIMIT_REQUESTS": "7",
+                "STABLE_RATE_LIMIT_WINDOW_SECONDS": "30",
+            },
+        ):
+            limiter = _load_rate_limiter()
+        self.assertEqual(limiter.max_requests, 7)
+        self.assertEqual(limiter.window_seconds, 30)
+
+        with patch.dict("os.environ", {"STABLE_RATE_LIMIT_REQUESTS": "invalid"}):
+            with self.assertRaisesRegex(ValueError, "must be integers"):
+                _load_rate_limiter()
+
     def test_loopback_host_detection(self):
         self.assertTrue(_is_loopback_host("127.0.0.1"))
         self.assertTrue(_is_loopback_host("::1"))
