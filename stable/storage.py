@@ -6,7 +6,6 @@ import json
 import os
 import sqlite3
 import uuid
-from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -24,6 +23,16 @@ def _json_dump(value: Any) -> str:
     return json.dumps(value, separators=(",", ":"), allow_nan=False)
 
 
+class _ClosingConnection(sqlite3.Connection):
+    """SQLite connection that closes after its transaction context exits."""
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 class RunStore:
     """Small transactional run history backed by SQLite's durable file storage.
 
@@ -38,21 +47,17 @@ class RunStore:
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=5.0)
+        connection = sqlite3.connect(
+            self.path, timeout=5.0, factory=_ClosingConnection
+        )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 5000")
         connection.execute("PRAGMA synchronous = FULL")
         return connection
 
-    @contextmanager
-    def _connection(self):
-        connection = self._connect()
-        try:
-            with connection:
-                yield connection
-        finally:
-            connection.close()
+    def _connection(self) -> sqlite3.Connection:
+        return self._connect()
 
     def _initialize(self) -> None:
         new_database = not self.path.exists()
@@ -306,7 +311,9 @@ class RunStore:
             raise ValueError("backup destination must differ from the live database")
         if target.exists():
             raise FileExistsError(f"backup destination already exists: {target}")
-        with closing(sqlite3.connect(target)) as output, self._connection() as source:
+        with self._connection() as source, sqlite3.connect(
+            target, factory=_ClosingConnection
+        ) as output:
             source.backup(output)
         if os.name != "nt":
             try:
