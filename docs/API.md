@@ -4,13 +4,15 @@ The API is served from the same origin as the dashboard. It uses optional shared
 
 All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB. The parser rejects duplicate JSON object members, non-standard `NaN`/`Infinity` constants, and documents nested deeper than 64 levels as `400 invalid_json`.
 
+Authenticated calculation POST routes are rate-limited per connecting IP. The default is 30 requests per 60 seconds; configure `STABLE_RATE_LIMIT_REQUESTS` and `STABLE_RATE_LIMIT_WINDOW_SECONDS`. Setting the request count to 0 disables this control and is not recommended for network-accessible deployments. A rejected request returns `429 rate_limited` with a `Retry-After` header.
+
 ## GET /api/health
 
 Returns service status, version, and SQLite readiness. A degraded storage state returns HTTP 503.
 
 ## GET /api/auth/status
 
-Returns `{"authentication_required": true|false}`. The token value is never returned.
+Returns whether a Bearer token is required and the active calculation rate-limit policy. The token value is never returned.
 
 ## GET /api/runs
 
@@ -189,6 +191,7 @@ Error responses use a JSON object with `error` and `message` fields. Validation 
 Additional errors:
 
 - 401 `unauthorized` — a configured Bearer token is missing or invalid.
+- 429 `rate_limited` — the connecting IP exceeded the calculation request budget; inspect `Retry-After` before retrying.
 - 503 `storage_unavailable` — persistent run history or audit storage is unavailable.
 
 Successful POST responses preserve their existing response fields and include a `run` metadata object with the saved run ID and summary metrics. Run-history records are retrieved through `GET /api/runs` and `GET /api/runs/{id}`.
