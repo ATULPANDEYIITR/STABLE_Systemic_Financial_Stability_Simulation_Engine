@@ -22,7 +22,7 @@ The current development branch extends the application with durable run history,
 - Paginated run history, filtering by run type, scenario-name substring search, and record detail retrieval.
 - Audit events for run creation, history listing, and run viewing.
 - Optional shared Bearer-token protection for calculation, run-history, and audit endpoints.
-- Bounded in-memory sliding-window rate limit for authenticated calculation POSTs, defaulting to 30 requests per connecting IP per 60 seconds; excess requests receive HTTP 429 and Retry-After.
+- Bounded in-memory sliding-window rate limit for calculation POSTs after any configured token check, defaulting to 30 requests per connecting IP per 60 seconds; excess requests receive HTTP 429 and Retry-After.
 - Browser token prompt using tab-scoped session storage.
 - SQLite online backup command: `python main.py backup --output <new-file>`.
 - Persistent Docker data volume and a Caddy HTTPS production overlay.
