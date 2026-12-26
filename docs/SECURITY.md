@@ -5,6 +5,8 @@
 - The built-in server binds to `127.0.0.1` by default.
 - Binding to any non-loopback host requires `STABLE_API_TOKEN` (minimum 32 characters); an unprotected `0.0.0.0`/LAN bind is rejected at startup.
 - The HTTP server caps concurrent request workers at 32, uses a 64-connection listener backlog, and applies a 15-second socket timeout.
+- Authenticated simulation, comparison, reverse-stress, and sensitivity POST requests are limited by a bounded in-memory sliding window: 30 requests per connecting IP per 60 seconds by default. Exceeding the limit returns HTTP 429 and a Retry-After header.
+- Rate-limit state is process-local and resets on restart. When all callers connect through one reverse proxy, they share the proxy's source-IP bucket; the server deliberately does not trust arbitrary X-Forwarded-For headers.
 - The production Compose overlay places Caddy in front of STABLE for HTTPS termination and keeps the application port on host loopback.
 - When `STABLE_API_TOKEN` is configured, it must contain at least 32 characters and is checked using a constant-time comparison.
 - Simulation POST endpoints and run-history/audit GET endpoints require a Bearer token when token authentication is enabled.
@@ -15,6 +17,7 @@ Do not expose the built-in HTTP server directly to the public internet. Use the 
 
 ## Implemented controls
 
+- Authenticated calculation POSTs are rate-limited per connecting IP; the limiter stores bounded in-memory state and rejects excess requests before reading or calculating the request body.
 - Request bodies are limited to 1 MB.
 - JSON parsing rejects duplicate object members, non-standard NaN/Infinity constants, and documents nested deeper than 64 levels.
 - Aggregate network assets are bounded to preserve floating-point headroom.
@@ -37,7 +40,7 @@ The application does not encrypt the SQLite database at rest. Use encrypted host
 
 ## Remaining security work
 
-The shared-token design is appropriate only for a controlled single-operator deployment. A multi-user institution deployment should use a properly managed identity provider, per-user authorization, role enforcement, secret rotation, rate limiting, independent security testing, and a formal operational threat model. These capabilities are not claimed here.
+The shared-token design is appropriate only for a controlled single-operator deployment. A multi-user institution deployment should use a properly managed identity provider, per-user authorization, role enforcement, per-user quotas, secret rotation, independent security testing, and a formal operational threat model. Process-local IP rate limiting is implemented for calculation endpoints, but it is not a distributed or identity-aware quota system.
 
 ## Dependency posture
 
