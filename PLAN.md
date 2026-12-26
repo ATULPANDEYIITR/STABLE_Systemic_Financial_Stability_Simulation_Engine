@@ -6,6 +6,7 @@
 - [x] Add paginated run listing, run-type and scenario-name filtering, and full saved-run retrieval.
 - [x] Record run creation, history listing, and saved-run viewing events in an audit table.
 - [x] Add optional shared Bearer-token protection for calculation and run-history/audit endpoints.
+- [x] Add bounded per-client sliding-window rate limiting for authenticated calculation requests.
 - [x] Add online-consistent SQLite backup through the CLI.
 - [x] Add persistent container storage and a production HTTPS Compose overlay with Caddy.
 
