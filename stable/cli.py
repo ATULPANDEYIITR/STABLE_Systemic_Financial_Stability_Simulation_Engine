@@ -6,7 +6,7 @@ import argparse
 import json
 import os
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import __version__
@@ -31,7 +31,7 @@ def _simulate(args: argparse.Namespace) -> int:
             "report_schema_version": "1.0",
             "engine": "python",
             "scenario_preset": args.scenario,
-            "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "generated_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         },
         "inputs": {
             "network": {

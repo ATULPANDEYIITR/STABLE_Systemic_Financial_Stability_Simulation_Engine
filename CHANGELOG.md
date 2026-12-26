@@ -14,8 +14,6 @@ All notable changes to this project are documented here.
 
 - Convert malformed or excessively nested JSON requests into controlled HTTP 400 responses instead of unhandled request-thread failures.
 
-### Fixed
-
 - Continue recognizing counterparty-asset impairments on previously defaulted lenders in later contagion rounds, while preventing duplicate default events.
 
 ### Added
