@@ -175,6 +175,14 @@ class StressEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finite"):
             Bank("x", "Example", float("inf"), 1, 1)
 
+    def test_rejects_aggregate_assets_without_floating_point_headroom(self):
+        banks = (
+            Bank("large-a", "Large Bank A", 1e307, 1.0, 0.0),
+            Bank("large-b", "Large Bank B", 1e307, 1.0, 0.0),
+        )
+        with self.assertRaisesRegex(ValueError, "aggregate total_assets"):
+            FinancialNetwork(banks, ((0.0, 0.0), (0.0, 0.0)))
+
     def test_demo_network_is_valid_and_finite(self):
         result = run_stress_test(demo_network(), scenario_presets()["severe"])
         self.assertEqual(result.institution_count, 5)

@@ -1,12 +1,38 @@
 # Local API reference
 
-The API is served from the same origin as the dashboard. It has no authentication and is intended for local use only.
+The API is served from the same origin as the dashboard. It uses optional shared Bearer-token authentication: when `STABLE_API_TOKEN` is set, simulation endpoints and run-history/audit endpoints require `Authorization: Bearer <token>`. Health, auth-status, and synthetic demo endpoints remain public.
 
-All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB.
+All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB. The parser rejects duplicate JSON object members, non-standard `NaN`/`Infinity` constants, and documents nested deeper than 64 levels as `400 invalid_json`.
+
+Calculation POST routes are rate-limited per connecting IP, after any configured Bearer-token check. The default is 30 requests per 60 seconds; configure `STABLE_RATE_LIMIT_REQUESTS` (0–1000) and `STABLE_RATE_LIMIT_WINDOW_SECONDS` (1–86400). Setting the request count to 0 disables this control and is not recommended for network-accessible deployments. A rejected request returns `429 rate_limited` with a `Retry-After` header.
 
 ## GET /api/health
 
-Returns service status and version.
+Returns service status, version, and SQLite readiness. A degraded storage state returns HTTP 503.
+
+## GET /api/auth/status
+
+Returns whether a Bearer token is required and the active calculation rate-limit policy. The token value is never returned.
+
+## GET /api/runs
+
+Lists saved runs, newest first. Requires authentication when `STABLE_API_TOKEN` is configured.
+
+Query parameters: `limit` (1–100, default 20), `offset` (0–100000, default 0), `type` (one of `simulate`, `compare`, `reverse-stress`, `sensitivity`), and `q` (scenario-name substring, up to 80 characters).
+
+## GET /api/runs/{id}
+
+Returns the saved run summary, original `inputs`, and full `result`. IDs are 32-character lowercase hexadecimal UUID values. Requires authentication when configured.
+
+## GET /api/audit
+
+Returns persisted audit events with `limit` (1–100) and `offset` (0–100000). Requires authentication when configured.
+
+## Saved run responses
+
+Every successful simulation POST response retains its existing fields and adds a `run` object containing the stored run ID, UTC creation time, run type, scenario name, system loss-to-assets ratio, and default count.
+
+The application saves inputs and results transactionally before returning success. If the database write fails, the API returns `503 storage_unavailable` rather than reporting an unpersisted run as complete.
 
 ## GET /api/demo
 
@@ -145,7 +171,7 @@ The response contains both axes, a row-major grid (asset-loss rate by row, fundi
 
 ## Validation limits
 
-- Network: 2–50 institutions; unique IDs; square finite non-negative exposure matrix; zero self-exposure; lender row exposure no greater than assets.
+- Network: 2–50 institutions; unique IDs; square finite non-negative exposure matrix; zero self-exposure; lender row exposure no greater than assets; aggregate total assets no greater than the IEEE-754 maximum finite value divided by 32, preserving headroom for supported scenario multipliers.
 - Rates: asset loss and funding outflow 0–0.95; recovery, fire-sale haircut, liquidity-facility coverage, and netting effectiveness 0–1.
 - Monte Carlo: 1–5,000 runs; seed 0–4,294,967,295; macro and idiosyncratic volatility 0–0.25.
 - Scenario comparison: 2–6 scenarios per request.
@@ -160,4 +186,12 @@ The response contains both axes, a row-major grid (asset-loss rate by row, fundi
 - 422 `calculation_error` — arithmetic calculation failed.
 - 404 `not_found` — route does not exist.
 
-Error responses use a JSON object with `error` and `message` fields. Validation occurs before calculations. Submitted inputs are processed in memory and are not written to disk by the server.
+Error responses use a JSON object with `error` and `message` fields. Validation occurs before calculations. Successful computation requests are saved transactionally to the configured SQLite database with the original request and complete result before the response is returned. When storage fails, the API returns `503 storage_unavailable`; it does not report an unsaved calculation as successful.
+
+Additional errors:
+
+- 401 `unauthorized` — a configured Bearer token is missing or invalid.
+- 429 `rate_limited` — the connecting IP exceeded the calculation request budget; inspect `Retry-After` before retrying.
+- 503 `storage_unavailable` — persistent run history or audit storage is unavailable.
+
+Successful POST responses preserve their existing response fields and include a `run` metadata object with the saved run ID and summary metrics. Run-history records are retrieved through `GET /api/runs` and `GET /api/runs/{id}`.

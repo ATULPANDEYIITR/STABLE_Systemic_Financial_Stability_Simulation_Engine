@@ -55,6 +55,8 @@ No pip install step is necessary for the runtime. requirements.txt is intentiona
 
 Supported scenario presets are baseline, adverse, and severe. Monte Carlo runs are limited to 1–5,000, and seeds are unsigned 32-bit integers. A fixed seed and identical inputs produce identical Monte Carlo results.
 
+CLI JSON exports include a UTC generation timestamp, application and report-schema versions, the full synthetic network, selected scenario parameters, Monte Carlo settings, deterministic and stochastic results, and network diagnostics. The original top-level `stress_test` and `monte_carlo` keys remain available for existing consumers.
+
 ## Model overview
 
 For institution i, the model estimates direct market loss and liquidity-driven fire-sale loss:
@@ -132,7 +134,34 @@ The application reads STABLE_HOST and STABLE_PORT when starting the default serv
     # macOS / Linux
     STABLE_HOST=127.0.0.1 STABLE_PORT=8765 python main.py serve
 
-The local API limits request bodies to 1 MB, the network to 50 institutions, and each Monte Carlo request to 5,000 runs. Inputs are validated for finite values, valid rates, matrix dimensions, unique IDs, non-negative exposures, and balance-sheet consistency.
+The local API limits request bodies to 1 MB, the network to 50 institutions, and each Monte Carlo request to 5,000 runs. Inputs are validated for finite values, valid rates, matrix dimensions, unique IDs, non-negative exposures, balance-sheet consistency, and aggregate floating-point headroom.
+
+## Persistent history and deployment security
+
+STABLE stores completed stress simulations, scenario comparisons, reverse-stress searches, and sensitivity surfaces in a local SQLite database. Run history supports pagination, run-type filtering, scenario-name search, and retrieval of the original inputs and complete outputs. Creation and viewing activity is recorded in an audit-event table.
+
+The server requires a shared Bearer token for any non-loopback bind; set `STABLE_API_TOKEN` to a unique value of at least 32 characters. Loopback development can run without a token. The dashboard prompts for the token and keeps it only in the current browser tab's session storage. Calculation POSTs are rate-limited to 30 requests per connecting IP per 60 seconds by default, after any configured token check; configure `STABLE_RATE_LIMIT_REQUESTS` and `STABLE_RATE_LIMIT_WINDOW_SECONDS` in the deployment environment. Generate a token with:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Create a consistent online database backup with:
+
+```powershell
+python main.py backup --output backups/stable-backup.sqlite3
+```
+
+For container deployment, the base Compose file persists data in a named volume. The production overlay adds Caddy HTTPS termination and requires `STABLE_DOMAIN` and `STABLE_API_TOKEN` in `.env`:
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env with a real DNS name and a generated token.
+docker compose -f compose.yaml -f compose.production.yaml config
+docker compose -f compose.yaml -f compose.production.yaml up --build -d
+```
+
+See [Operations](docs/OPERATIONS.md), [API](docs/API.md), [Database](docs/DATABASE.md), and [Security](docs/SECURITY.md) for setup, backups, the persistence schema, API access, and deployment boundaries. The shared token is a single-operator access control, not per-user RBAC; use a managed identity provider for multi-user deployments.
 
 ## C++17 reference engine
 

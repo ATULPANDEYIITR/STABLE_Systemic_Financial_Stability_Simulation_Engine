@@ -10,6 +10,10 @@ let latestAssumptions = null;
 let latestComparison = null;
 let latestReverseStress = null;
 let latestSensitivity = null;
+let authenticationRequired = false;
+let tokenPromptPromise = null;
+let historyOffset = 0;
+const historyPageSize = 10;
 
 const presets = {
   baseline: { name: 'Baseline', asset_loss_rate: 0.025, funding_outflow_rate: 0.04, recovery_rate: 0.50, fire_sale_haircut: 0.12 },
@@ -21,6 +25,61 @@ function setMessage(message, type) {
   const element = $('form-message');
   element.textContent = message;
   element.className = ('form-message ' + (type || '')).trim();
+}
+
+function updateAccessButton() {
+  const tokenPresent = Boolean(sessionStorage.getItem('stable_api_token'));
+  $('access-button').textContent = authenticationRequired
+    ? (tokenPresent ? 'API access unlocked' : 'Unlock API access')
+    : 'Local API access';
+}
+
+function requestApiToken(message) {
+  if (tokenPromptPromise) return tokenPromptPromise;
+  tokenPromptPromise = new Promise((resolve) => {
+    const dialog = $('auth-dialog');
+    const form = $('auth-form');
+    const field = $('api-token');
+    $('auth-message').textContent = message || 'Enter the server API token to access simulation and run history endpoints.';
+    field.value = '';
+    const submit = (event) => {
+      event.preventDefault();
+      const token = field.value.trim();
+      if (token.length < 32) {
+        $('auth-message').textContent = 'The access token must contain at least 32 characters.';
+        return;
+      }
+      sessionStorage.setItem('stable_api_token', token);
+      field.value = '';
+      dialog.close();
+      updateAccessButton();
+      resolve(true);
+    };
+    const cancel = (event) => event.preventDefault();
+    form.addEventListener('submit', submit, { once: true });
+    dialog.addEventListener('cancel', cancel, { once: true });
+    dialog.showModal();
+  });
+  return tokenPromptPromise.finally(() => {
+    tokenPromptPromise = null;
+  });
+}
+
+async function apiFetch(url, options = {}) {
+  const send = () => {
+    const headers = new Headers(options.headers || {});
+    const token = sessionStorage.getItem('stable_api_token');
+    if (authenticationRequired && token) headers.set('Authorization', 'Bearer ' + token);
+    return fetch(url, { ...options, headers });
+  };
+  let response = await send();
+  if (response.status === 401 && authenticationRequired) {
+    sessionStorage.removeItem('stable_api_token');
+    updateAccessButton();
+    await requestApiToken('The API token was rejected. Enter the correct token to retry this request.');
+    response = await send();
+  }
+  return response;
 }
 
 function readScenario() {
@@ -211,7 +270,7 @@ async function runSimulation() {
   payload.scenario = readScenario();
   payload.monte_carlo.runs = Number($('runs').value);
   try {
-    const response = await fetch('/api/simulate', {
+    const response = await apiFetch('/api/simulate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     });
     const result = await response.json();
@@ -222,6 +281,7 @@ async function runSimulation() {
       monte_carlo: structuredClone(payload.monte_carlo)
     };
     renderReport(result);
+    refreshHistoryQuietly();
     setMessage('Completed ' + result.monte_carlo.runs.toLocaleString() + ' seeded simulations. Results are reproducible with seed ' + result.monte_carlo.seed + '.', 'success');
   } catch (error) {
     setMessage(error.message || 'Unable to run the simulation. Check the server and input values.', 'error');
@@ -324,7 +384,7 @@ async function runComparison() {
     }
   };
   try {
-    const response = await fetch('/api/compare', {
+    const response = await apiFetch('/api/compare', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -332,6 +392,7 @@ async function runComparison() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Scenario comparison failed.');
     renderComparison(result);
+    refreshHistoryQuietly();
     setMessage('Compared ' + result.comparison.length + ' scenarios with ' +
       result.monte_carlo.runs.toLocaleString() + ' matched Monte Carlo runs per scenario.', 'success');
     panelScrollToComparison();
@@ -401,7 +462,7 @@ async function runReverseStress() {
   };
   setMessage('Searching for the minimum asset shock that reaches the selected target…');
   try {
-    const response = await fetch('/api/reverse-stress', {
+    const response = await apiFetch('/api/reverse-stress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -409,6 +470,7 @@ async function runReverseStress() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Reverse stress search failed.');
     renderReverseStress(result, payload);
+    refreshHistoryQuietly();
     setMessage(
       result.reverse_stress.attainable
         ? 'Reverse stress threshold found.'
@@ -535,7 +597,7 @@ async function runSensitivity() {
   };
   setMessage('Evaluating ' + (size * size) + ' deterministic shock combinations…');
   try {
-    const response = await fetch('/api/sensitivity', {
+    const response = await apiFetch('/api/sensitivity', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -543,6 +605,7 @@ async function runSensitivity() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Sensitivity analysis failed.');
     renderSensitivity(result);
+    refreshHistoryQuietly();
     setMessage('Completed ' + result.summary.evaluated_cells + ' sensitivity evaluations.', 'success');
   } catch (error) {
     setMessage(error.message || 'Unable to calculate the sensitivity surface.', 'error');
@@ -567,8 +630,127 @@ function downloadReport() {
   document.body.append(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
 }
 
+async function loadHistory(offset = 0) {
+  historyOffset = Math.max(0, offset);
+  const type = $('history-type').value;
+  const query = $('history-search').value.trim();
+  const parameters = new URLSearchParams({
+    limit: String(historyPageSize),
+    offset: String(historyOffset)
+  });
+  if (type) parameters.set('type', type);
+  if (query) parameters.set('q', query);
+  const response = await apiFetch('/api/runs?' + parameters.toString());
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || 'Run history could not be loaded.');
+  const body = $('history-rows');
+  body.replaceChildren();
+  if (!data.items.length) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 6;
+    cell.textContent = 'No saved runs match this filter.';
+    row.append(cell);
+    body.append(row);
+  } else {
+    data.items.forEach((item) => {
+      const row = document.createElement('tr');
+      const values = [
+        new Date(item.created_at).toLocaleString(),
+        item.run_type,
+        item.scenario_name,
+        item.system_loss_to_assets == null ? '—' : percent(item.system_loss_to_assets),
+        item.defaulted_institutions == null ? '—' : String(item.defaulted_institutions)
+      ];
+      values.forEach((value) => {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.append(cell);
+      });
+      const actionCell = document.createElement('td');
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'button button-quiet history-open';
+      open.dataset.runId = item.id;
+      open.textContent = 'Open';
+      actionCell.append(open);
+      row.append(actionCell);
+      body.append(row);
+    });
+  }
+  const total = data.pagination.total;
+  const first = total ? historyOffset + 1 : 0;
+  const last = Math.min(historyOffset + data.items.length, total);
+  $('history-page').textContent = first + '–' + last + ' of ' + total;
+  $('history-previous').disabled = historyOffset === 0;
+  $('history-next').disabled = historyOffset + historyPageSize >= total;
+}
+
+async function openHistoryRun(runId) {
+  const response = await apiFetch('/api/runs/' + encodeURIComponent(runId));
+  const record = await response.json();
+  if (!response.ok) throw new Error(record.message || 'Saved run could not be opened.');
+  $('history-detail').hidden = false;
+  $('history-detail').textContent = JSON.stringify(record, null, 2);
+  if (record.run_type === 'simulate') {
+    const inputs = record.inputs;
+    basePayload.network = structuredClone(inputs.network);
+    basePayload.scenario = structuredClone(inputs.scenario);
+    basePayload.monte_carlo = structuredClone(inputs.monte_carlo);
+    $('asset-loss').value = inputs.scenario.asset_loss_rate * 100;
+    $('funding-outflow').value = inputs.scenario.funding_outflow_rate * 100;
+    $('recovery-rate').value = inputs.scenario.recovery_rate * 100;
+    $('haircut').value = inputs.scenario.fire_sale_haircut * 100;
+    $('facility-coverage').value = (inputs.scenario.liquidity_facility_coverage || 0) * 100;
+    $('netting-effectiveness').value = (inputs.scenario.netting_effectiveness || 0) * 100;
+    $('runs').value = inputs.monte_carlo.runs;
+    $('preset').value = 'custom';
+    syncOutputs();
+    latestAssumptions = structuredClone(inputs);
+    renderReport(record.result);
+    setMessage('Loaded saved simulation ' + record.id + ' from run history.', 'success');
+  } else {
+    setMessage('Opened saved ' + record.run_type + ' run ' + record.id + '. Full inputs and results are shown below the run list.', 'success');
+  }
+}
+
+function refreshHistoryQuietly() {
+  loadHistory(0).catch(() => {
+    $('history-rows').textContent = 'Run history is temporarily unavailable.';
+  });
+}
+
 async function init() {
   syncOutputs();
+  $('access-button').addEventListener('click', () => {
+    if (authenticationRequired) {
+      requestApiToken().catch((error) => setMessage(error.message, 'error'));
+    } else {
+      setMessage('No API token is configured. The server is in local-development access mode.');
+    }
+  });
+  $('history-refresh').addEventListener('click', () => {
+    loadHistory(0).catch((error) => setMessage(error.message, 'error'));
+  });
+  $('history-search-button').addEventListener('click', () => {
+    loadHistory(0).catch((error) => setMessage(error.message, 'error'));
+  });
+  $('history-search').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') loadHistory(0).catch((error) => setMessage(error.message, 'error'));
+  });
+  $('history-type').addEventListener('change', () => {
+    loadHistory(0).catch((error) => setMessage(error.message, 'error'));
+  });
+  $('history-previous').addEventListener('click', () => {
+    loadHistory(Math.max(0, historyOffset - historyPageSize)).catch((error) => setMessage(error.message, 'error'));
+  });
+  $('history-next').addEventListener('click', () => {
+    loadHistory(historyOffset + historyPageSize).catch((error) => setMessage(error.message, 'error'));
+  });
+  $('history-rows').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-run-id]');
+    if (button) openHistoryRun(button.dataset.runId).catch((error) => setMessage(error.message, 'error'));
+  });
   document.querySelectorAll('input[type=range]').forEach((input) => input.addEventListener('input', () => {
     syncOutputs();
     if (['asset-loss', 'funding-outflow', 'recovery-rate', 'haircut', 'facility-coverage', 'netting-effectiveness'].includes(input.id)) $('preset').value = 'custom';
@@ -603,11 +785,19 @@ async function init() {
   });
   $('download-report').addEventListener('click', downloadReport);
   try {
+    const authResponse = await fetch('/api/auth/status');
+    if (!authResponse.ok) throw new Error('API access configuration could not be loaded.');
+    authenticationRequired = Boolean((await authResponse.json()).authentication_required);
+    updateAccessButton();
+    if (authenticationRequired && !sessionStorage.getItem('stable_api_token')) {
+      await requestApiToken();
+    }
     const response = await fetch('/api/demo');
     if (!response.ok) throw new Error('Dashboard demo data could not be loaded.');
     basePayload = await response.json();
     $('metric-institutions').textContent = basePayload.network.banks.length;
     await runSimulation();
+    await loadHistory(0);
   } catch (error) {
     setMessage(error.message || 'Unable to connect to the local simulation service.', 'error');
   }

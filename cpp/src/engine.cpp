@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
@@ -40,6 +41,9 @@ void validate(
     require_rate(scenario.netting_effectiveness, "netting_effectiveness");
 
     std::unordered_set<std::string> ids;
+    double aggregate_assets = 0.0;
+    const double maximum_aggregate_assets =
+        std::numeric_limits<double>::max() / 32.0;
     for (std::size_t i = 0; i < banks.size(); ++i) {
         const auto& bank = banks[i];
         if (bank.id.empty() || bank.name.empty() || !ids.insert(bank.id).second) {
@@ -56,6 +60,12 @@ void validate(
             bank.market_sensitivity < 0.0 || bank.market_sensitivity > 3.0) {
             throw std::invalid_argument("invalid bank balance-sheet values");
         }
+        if (bank.total_assets > maximum_aggregate_assets - aggregate_assets) {
+            throw std::invalid_argument(
+                "aggregate total_assets exceeds the safe floating-point limit"
+            );
+        }
+        aggregate_assets += bank.total_assets;
         if (exposures[i].size() != banks.size()) {
             throw std::invalid_argument("exposure matrix must be square");
         }

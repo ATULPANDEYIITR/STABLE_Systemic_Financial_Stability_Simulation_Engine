@@ -4,7 +4,31 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Bounded in-memory per-IP sliding-window rate limiting for authenticated calculation POST endpoints, with configurable request/window settings and HTTP 429 Retry-After responses.
+- SQLite-backed persistent storage for simulation, comparison, reverse-stress, and sensitivity runs.
+- Paginated/filterable run history, run detail retrieval, and persisted audit events.
+- Optional shared Bearer-token protection for simulation and history endpoints, with tab-scoped dashboard token handling.
+- Online SQLite backup command and production Compose overlay with Caddy HTTPS termination.
+- Persistent Docker data volume, production environment reference, and expanded operations/security/API documentation.
+
+### Changed
+
+- Health checks now report SQLite readiness.
+- Successful simulation API responses include a backward-compatible saved-run metadata object.
+
+
+
+### Added
+
+- Self-describing CLI JSON reports with versioned metadata, full run inputs, UTC generation time, network diagnostics, and backward-compatible result keys.
+- Strict API JSON parsing that rejects duplicate object members, non-standard numeric constants, and excessive nesting.
+- Consistent Python and C++ aggregate balance-sheet scale validation to prevent non-finite downstream calculations.
+
 ### Fixed
+
+- Convert malformed or excessively nested JSON requests into controlled HTTP 400 responses instead of unhandled request-thread failures.
 
 - Continue recognizing counterparty-asset impairments on previously defaulted lenders in later contagion rounds, while preventing duplicate default events.
 

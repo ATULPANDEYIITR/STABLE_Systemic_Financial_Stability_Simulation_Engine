@@ -43,6 +43,11 @@ dist/
 *.a
 *.out
 
-# Logs and generated reports
+# Logs, generated reports, and local database state
 *.log
 stable-risk-report.json
+/data/
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+.env

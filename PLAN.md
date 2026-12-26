@@ -2,6 +2,14 @@
 
 ## Definition of done
 
+- [x] Persist completed simulations, scenario comparisons, reverse-stress searches, and sensitivity surfaces in SQLite.
+- [x] Add paginated run listing, run-type and scenario-name filtering, and full saved-run retrieval.
+- [x] Record run creation, history listing, and saved-run viewing events in an audit table.
+- [x] Add optional shared Bearer-token protection for calculation and run-history/audit endpoints.
+- [x] Add bounded per-client sliding-window rate limiting for authenticated calculation requests.
+- [x] Add online-consistent SQLite backup through the CLI.
+- [x] Add persistent container storage and a production HTTPS Compose overlay with Caddy.
+
 - [x] Preserve the original repository state before modification (backup branch created at the original main head).
 - [x] Implement validated institution, balance-sheet, scenario, and exposure-network models.
 - [x] Implement deterministic direct-loss, liquidity/fire-sale, and counterparty-contagion calculations.
@@ -18,8 +26,9 @@
 - [x] Add CI configuration for Python linting/testing and C++ build/tests.
 - [x] Add container deployment configuration with least-privilege defaults.
 - [x] Run the tests/build from a clean local Git clone of the prepared source tree.
-- [ ] Verify a fresh clone from GitHub after the remote commit (direct clone is blocked by DNS in this environment).
-- [ ] Confirm the GitHub Actions workflow result after push.
+- [ ] Verify the production Compose profile against a real domain and host (requires deployment infrastructure and DNS).
+- [ ] Perform an end-to-end browser test of token entry and saved-run history (headless browser validation remains an environment limitation).
+- [ ] Confirm the latest GitHub Actions workflow result for the complete persistent-deployment branch.
 - [ ] Create the requested backup-before-agent tag and a release tag (blocked by the available GitHub write interface; the exact pre-change commit is preserved on a backup branch).
 - [ ] Perform a headless visual browser review (local Chromium hangs during startup/shutdown; HTTP integration and JavaScript syntax tests pass).
 
