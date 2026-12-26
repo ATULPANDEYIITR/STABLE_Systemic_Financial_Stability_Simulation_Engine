@@ -2,7 +2,7 @@
 
 The API is served from the same origin as the dashboard. It has no authentication and is intended for local use only.
 
-All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB.
+All POST routes require `Content-Type: application/json`. Request bodies are limited to 1 MB. The parser rejects duplicate JSON object members, non-standard `NaN`/`Infinity` constants, and excessively nested documents as `400 invalid_json`.
 
 ## GET /api/health
 
@@ -145,7 +145,7 @@ The response contains both axes, a row-major grid (asset-loss rate by row, fundi
 
 ## Validation limits
 
-- Network: 2–50 institutions; unique IDs; square finite non-negative exposure matrix; zero self-exposure; lender row exposure no greater than assets.
+- Network: 2–50 institutions; unique IDs; square finite non-negative exposure matrix; zero self-exposure; lender row exposure no greater than assets; aggregate total assets no greater than the IEEE-754 maximum finite value divided by 32, preserving headroom for supported scenario multipliers.
 - Rates: asset loss and funding outflow 0–0.95; recovery, fire-sale haircut, liquidity-facility coverage, and netting effectiveness 0–1.
 - Monte Carlo: 1–5,000 runs; seed 0–4,294,967,295; macro and idiosyncratic volatility 0–0.25.
 - Scenario comparison: 2–6 scenarios per request.

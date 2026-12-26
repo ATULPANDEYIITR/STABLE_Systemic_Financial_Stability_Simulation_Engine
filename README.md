@@ -55,6 +55,8 @@ No pip install step is necessary for the runtime. requirements.txt is intentiona
 
 Supported scenario presets are baseline, adverse, and severe. Monte Carlo runs are limited to 1–5,000, and seeds are unsigned 32-bit integers. A fixed seed and identical inputs produce identical Monte Carlo results.
 
+CLI JSON exports include a UTC generation timestamp, application and report-schema versions, the full synthetic network, selected scenario parameters, Monte Carlo settings, deterministic and stochastic results, and network diagnostics. The original top-level `stress_test` and `monte_carlo` keys remain available for existing consumers.
+
 ## Model overview
 
 For institution i, the model estimates direct market loss and liquidity-driven fire-sale loss:
@@ -132,7 +134,7 @@ The application reads STABLE_HOST and STABLE_PORT when starting the default serv
     # macOS / Linux
     STABLE_HOST=127.0.0.1 STABLE_PORT=8765 python main.py serve
 
-The local API limits request bodies to 1 MB, the network to 50 institutions, and each Monte Carlo request to 5,000 runs. Inputs are validated for finite values, valid rates, matrix dimensions, unique IDs, non-negative exposures, and balance-sheet consistency.
+The local API limits request bodies to 1 MB, the network to 50 institutions, and each Monte Carlo request to 5,000 runs. Inputs are validated for finite values, valid rates, matrix dimensions, unique IDs, non-negative exposures, balance-sheet consistency, and aggregate floating-point headroom.
 
 ## C++17 reference engine
 

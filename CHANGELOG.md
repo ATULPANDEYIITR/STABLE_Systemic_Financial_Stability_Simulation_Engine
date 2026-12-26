@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Self-describing CLI JSON reports with versioned metadata, full run inputs, UTC generation time, network diagnostics, and backward-compatible result keys.
+- Strict API JSON parsing that rejects duplicate object members, non-standard numeric constants, and excessive nesting.
+- Consistent Python and C++ aggregate balance-sheet scale validation to prevent non-finite downstream calculations.
+
+### Fixed
+
+- Convert malformed or excessively nested JSON requests into controlled HTTP 400 responses instead of unhandled request-thread failures.
+
 ### Fixed
 
 - Continue recognizing counterparty-asset impairments on previously defaulted lenders in later contagion rounds, while preventing duplicate default events.
