@@ -7,8 +7,12 @@ services:
     environment:
       STABLE_HOST: 0.0.0.0
       STABLE_PORT: 8765
+      STABLE_DB_PATH: /app/data/stable.sqlite3
+      STABLE_API_TOKEN: ${STABLE_API_TOKEN:-}
     ports:
       - "127.0.0.1:8765:8765"
+    volumes:
+      - stable_data:/app/data
     read_only: true
     tmpfs:
       - /tmp
@@ -16,3 +20,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+volumes:
+  stable_data:

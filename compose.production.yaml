@@ -1,0 +1,36 @@
+services:
+  stable:
+    environment:
+      STABLE_API_TOKEN: ${STABLE_API_TOKEN:?Set STABLE_API_TOKEN in .env (32+ characters)}
+      STABLE_DB_PATH: /app/data/stable.sqlite3
+
+  caddy:
+    image: caddy:2.10-alpine
+    container_name: stable-caddy
+    restart: unless-stopped
+    environment:
+      STABLE_DOMAIN: ${STABLE_DOMAIN:?Set STABLE_DOMAIN to a public DNS name}
+    depends_on:
+      stable:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+
+volumes:
+  caddy_data:
+  caddy_config:

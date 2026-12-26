@@ -3,13 +3,16 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     STABLE_HOST=0.0.0.0 \
-    STABLE_PORT=8765
+    STABLE_PORT=8765 \
+    STABLE_DB_PATH=/app/data/stable.sqlite3
 
 WORKDIR /app
 COPY stable ./stable
 COPY main.py ./main.py
 
-RUN useradd --create-home --uid 10001 stable
+RUN useradd --create-home --uid 10001 stable \
+    && mkdir -p /app/data \
+    && chown -R stable:stable /app/data
 USER stable
 
 EXPOSE 8765
