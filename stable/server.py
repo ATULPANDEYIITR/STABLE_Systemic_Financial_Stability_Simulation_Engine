@@ -8,8 +8,11 @@ import json
 import os
 import sqlite3
 import threading
+from collections import OrderedDict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from math import ceil
 from pathlib import Path
+from time import monotonic
 from urllib.parse import parse_qs, urlparse
 
 from .service import (
@@ -26,6 +29,92 @@ MAX_BODY_BYTES = 1_000_000
 MAX_JSON_DEPTH = 64
 MAX_CONCURRENT_REQUESTS = 32
 SOCKET_TIMEOUT_SECONDS = 15
+DEFAULT_RATE_LIMIT_REQUESTS = 30
+DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
+MAX_RATE_LIMIT_REQUESTS = 10_000
+MAX_RATE_LIMIT_CLIENTS = 4_096
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe, bounded per-client sliding-window request limiter."""
+
+    def __init__(
+        self,
+        max_requests: int = DEFAULT_RATE_LIMIT_REQUESTS,
+        window_seconds: int = DEFAULT_RATE_LIMIT_WINDOW_SECONDS,
+        *,
+        max_clients: int = MAX_RATE_LIMIT_CLIENTS,
+        clock=monotonic,
+    ) -> None:
+        if isinstance(max_requests, bool) or not isinstance(max_requests, int):
+            raise ValueError("max_requests must be an integer")
+        if not 0 <= max_requests <= MAX_RATE_LIMIT_REQUESTS:
+            raise ValueError(f"max_requests must be between 0 and {MAX_RATE_LIMIT_REQUESTS}")
+        if isinstance(window_seconds, bool) or not isinstance(window_seconds, int):
+            raise ValueError("window_seconds must be an integer")
+        if not 1 <= window_seconds <= 86_400:
+            raise ValueError("window_seconds must be between 1 and 86400")
+        if isinstance(max_clients, bool) or not isinstance(max_clients, int) or max_clients < 1:
+            raise ValueError("max_clients must be a positive integer")
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self.max_clients = max_clients
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._buckets: OrderedDict[str, deque[float]] = OrderedDict()
+
+    def check(self, client_key: str) -> tuple[bool, int]:
+        """Return (allowed, retry_after_seconds) for one client request."""
+        if not isinstance(client_key, str) or not client_key:
+            raise ValueError("client_key must be a non-empty string")
+        if self.max_requests == 0:
+            return True, 0
+
+        now = self._clock()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            expired_keys = []
+            for key, timestamps in self._buckets.items():
+                while timestamps and timestamps[0] <= cutoff:
+                    timestamps.popleft()
+                if not timestamps:
+                    expired_keys.append(key)
+            for key in expired_keys:
+                self._buckets.pop(key, None)
+
+            timestamps = self._buckets.get(client_key)
+            if timestamps is None:
+                if len(self._buckets) >= self.max_clients:
+                    self._buckets.popitem(last=False)
+                timestamps = deque()
+                self._buckets[client_key] = timestamps
+            else:
+                self._buckets.move_to_end(client_key)
+
+            if len(timestamps) >= self.max_requests:
+                retry_after = max(
+                    1, ceil(timestamps[0] + self.window_seconds - now)
+                )
+                return False, retry_after
+
+            timestamps.append(now)
+            return True, 0
+
+
+def _load_rate_limiter() -> SlidingWindowRateLimiter:
+    try:
+        max_requests = int(
+            os.getenv("STABLE_RATE_LIMIT_REQUESTS", str(DEFAULT_RATE_LIMIT_REQUESTS))
+        )
+        window_seconds = int(
+            os.getenv(
+                "STABLE_RATE_LIMIT_WINDOW_SECONDS",
+                str(DEFAULT_RATE_LIMIT_WINDOW_SECONDS),
+            )
+        )
+    except ValueError as error:
+        raise ValueError("STABLE_RATE_LIMIT_REQUESTS and STABLE_RATE_LIMIT_WINDOW_SECONDS must be integers") from error
+    return SlidingWindowRateLimiter(max_requests, window_seconds)
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -126,7 +215,14 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         # Avoid logging request bodies, query strings, or user-supplied identifiers.
         return
 
-    def _send(self, status: int, body: bytes, content_type: str) -> None:
+    def _send(
+        self,
+        status: int,
+        body: bytes,
+        content_type: str,
+        *,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -135,12 +231,25 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, status: int, data: dict) -> None:
+    def _json(
+        self,
+        status: int,
+        data: dict,
+        *,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
         body = json.dumps(data, separators=(",", ":"), allow_nan=False).encode("utf-8")
-        self._send(status, body, "application/json; charset=utf-8")
+        self._send(
+            status,
+            body,
+            "application/json; charset=utf-8",
+            extra_headers=extra_headers,
+        )
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -162,9 +271,17 @@ class StableRequestHandler(BaseHTTPRequestHandler):
             )
             return
         if path == "/api/auth/status":
+            limiter = getattr(self.server, "rate_limiter", None)
             self._json(
                 200,
-                {"authentication_required": bool(getattr(self.server, "api_token", None))},
+                {
+                    "authentication_required": bool(getattr(self.server, "api_token", None)),
+                    "compute_rate_limit": {
+                        "enabled": bool(limiter and limiter.max_requests),
+                        "requests": limiter.max_requests if limiter else DEFAULT_RATE_LIMIT_REQUESTS,
+                        "window_seconds": limiter.window_seconds if limiter else DEFAULT_RATE_LIMIT_WINDOW_SECONDS,
+                    },
+                },
             )
             return
         if path == "/api/demo":
@@ -223,6 +340,24 @@ class StableRequestHandler(BaseHTTPRequestHandler):
         )
         self._send(200, body, content_type)
 
+    def _allow_compute_request(self) -> bool:
+        limiter = getattr(self.server, "rate_limiter", None)
+        if limiter is None:
+            return True
+        client_key = self.client_address[0] if self.client_address else "unknown"
+        allowed, retry_after = limiter.check(client_key)
+        if allowed:
+            return True
+        self._json(
+            429,
+            {
+                "error": "rate_limited",
+                "message": "Too many calculation requests. Retry after the indicated interval.",
+            },
+            extra_headers={"Retry-After": str(retry_after)},
+        )
+        return False
+
     def _authorized(self) -> bool:
         expected = getattr(self.server, "api_token", None)
         if not expected:
@@ -250,6 +385,8 @@ class StableRequestHandler(BaseHTTPRequestHandler):
             self._json(404, {"error": "not_found", "message": "The requested resource was not found."})
             return
         if not self._authorized():
+            return
+        if not self._allow_compute_request():
             return
         store = getattr(self.server, "run_store", None)
         if store is None:
@@ -319,11 +456,13 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
         raise ValueError(
             "STABLE_API_TOKEN is required when STABLE_HOST binds to a non-loopback address"
         )
+    rate_limiter = _load_rate_limiter()
     database_path = os.getenv("STABLE_DB_PATH", "data/stable.sqlite3")
     store = RunStore(database_path)
     server = BoundedThreadingHTTPServer((host, port), StableRequestHandler)
     server.run_store = store
     server.api_token = api_token or None
+    server.rate_limiter = rate_limiter
     print(f"STABLE dashboard running at http://{host}:{server.server_address[1]}")
     print("Press Ctrl+C to stop. Keep this demo server on a trusted network.")
     try:
