@@ -3,6 +3,8 @@
 ## Deployment posture
 
 - The built-in server binds to `127.0.0.1` by default.
+- Binding to any non-loopback host requires `STABLE_API_TOKEN` (minimum 32 characters); an unprotected `0.0.0.0`/LAN bind is rejected at startup.
+- The HTTP server caps concurrent request workers at 32, uses a 64-connection listener backlog, and applies a 15-second socket timeout.
 - The production Compose overlay places Caddy in front of STABLE for HTTPS termination and keeps the application port on host loopback.
 - When `STABLE_API_TOKEN` is configured, it must contain at least 32 characters and is checked using a constant-time comparison.
 - Simulation POST endpoints and run-history/audit GET endpoints require a Bearer token when token authentication is enabled.

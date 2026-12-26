@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import json
 import os
 import sqlite3
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -22,6 +24,62 @@ from .storage import RunStore
 WEB_ROOT = Path(__file__).with_name("web")
 MAX_BODY_BYTES = 1_000_000
 MAX_JSON_DEPTH = 64
+MAX_CONCURRENT_REQUESTS = 32
+SOCKET_TIMEOUT_SECONDS = 15
+
+
+def _is_loopback_host(host: str) -> bool:
+    if host.casefold() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """Threaded HTTP server with a fixed worker budget and bounded backlog."""
+
+    daemon_threads = True
+    request_queue_size = 64
+
+    def __init__(
+        self,
+        server_address,
+        RequestHandlerClass,
+        *,
+        max_workers: int = MAX_CONCURRENT_REQUESTS,
+    ):
+        if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers < 1:
+            raise ValueError("max_workers must be a positive integer")
+        self._worker_slots = threading.BoundedSemaphore(max_workers)
+        super().__init__(server_address, RequestHandlerClass)
+
+    def process_request(self, request, client_address):
+        if not self._worker_slots.acquire(blocking=False):
+            try:
+                request.sendall(
+                    b"HTTP/1.1 503 Service Unavailable\\r\\n"
+                    b"Connection: close\\r\\n"
+                    b"Retry-After: 1\\r\\n"
+                    b"Content-Length: 0\\r\\n\\r\\n"
+                )
+            except OSError:
+                pass
+            finally:
+                self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._worker_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._worker_slots.release()
 
 
 class _InvalidJSONPayload(ValueError):
@@ -59,6 +117,10 @@ def _validate_json_depth(value: object) -> None:
 class StableRequestHandler(BaseHTTPRequestHandler):
     server_version = "STABLE/1.0"
     sys_version = ""
+
+    def setup(self) -> None:
+        self.request.settimeout(SOCKET_TIMEOUT_SECONDS)
+        super().setup()
 
     def log_message(self, _format: str, *_args) -> None:
         # Avoid logging request bodies, query strings, or user-supplied identifiers.
@@ -253,10 +315,13 @@ def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
     api_token = os.getenv("STABLE_API_TOKEN", "")
     if api_token and len(api_token) < 32:
         raise ValueError("STABLE_API_TOKEN must contain at least 32 characters")
+    if not api_token and not _is_loopback_host(host):
+        raise ValueError(
+            "STABLE_API_TOKEN is required when STABLE_HOST binds to a non-loopback address"
+        )
     database_path = os.getenv("STABLE_DB_PATH", "data/stable.sqlite3")
     store = RunStore(database_path)
-    server = ThreadingHTTPServer((host, port), StableRequestHandler)
-    server.daemon_threads = True
+    server = BoundedThreadingHTTPServer((host, port), StableRequestHandler)
     server.run_store = store
     server.api_token = api_token or None
     print(f"STABLE dashboard running at http://{host}:{server.server_address[1]}")

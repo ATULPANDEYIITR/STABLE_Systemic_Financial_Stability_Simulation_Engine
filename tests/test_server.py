@@ -7,9 +7,31 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from stable.server import StableRequestHandler
+from stable.server import StableRequestHandler, _is_loopback_host
 from stable.service import demo_payload
 from stable.storage import RunStore
+
+
+class ServerConfigurationTests(unittest.TestCase):
+    def test_loopback_host_detection(self):
+        self.assertTrue(_is_loopback_host("127.0.0.1"))
+        self.assertTrue(_is_loopback_host("::1"))
+        self.assertTrue(_is_loopback_host("localhost"))
+        self.assertFalse(_is_loopback_host("0.0.0.0"))
+        self.assertFalse(_is_loopback_host("192.168.1.10"))
+        self.assertFalse(_is_loopback_host("stable.example.com"))
+
+    def test_non_loopback_bind_requires_api_token(self):
+        from unittest.mock import patch
+
+        with patch.dict(
+            "os.environ",
+            {"STABLE_API_TOKEN": "", "STABLE_DB_PATH": "/tmp/stable-test-no-start.sqlite3"},
+        ):
+            from stable.server import serve
+
+            with self.assertRaisesRegex(ValueError, "required.*non-loopback"):
+                serve("0.0.0.0", 0)
 
 
 class ServerIntegrationTests(unittest.TestCase):

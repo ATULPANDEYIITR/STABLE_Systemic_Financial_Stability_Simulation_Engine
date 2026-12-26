@@ -140,7 +140,7 @@ The local API limits request bodies to 1 MB, the network to 50 institutions, and
 
 STABLE stores completed stress simulations, scenario comparisons, reverse-stress searches, and sensitivity surfaces in a local SQLite database. Run history supports pagination, run-type filtering, scenario-name search, and retrieval of the original inputs and complete outputs. Creation and viewing activity is recorded in an audit-event table.
 
-The server can require a shared Bearer token by setting `STABLE_API_TOKEN` to a unique value of at least 32 characters. The dashboard prompts for the token and keeps it only in the current browser tab's session storage. Generate a token with:
+The server requires a shared Bearer token for any non-loopback bind; set `STABLE_API_TOKEN` to a unique value of at least 32 characters. Loopback development can run without a token. The dashboard prompts for the token and keeps it only in the current browser tab's session storage. Generate a token with:
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(48))"
