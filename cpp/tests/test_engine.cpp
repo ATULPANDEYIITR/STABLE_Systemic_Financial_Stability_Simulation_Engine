@@ -73,5 +73,21 @@ int main() {
     require(cascade_result.contagion_rounds == 2, "contagion round count mismatch");
     require(std::abs(cascade_result.total_system_losses - 65.0) < 1e-9,
             "multi-round system loss mismatch");
+    const std::vector<stable::Bank> oversized_banks{
+        {"large-a", "Large Bank A", 1e307, 1.0, 0.0, 1.0},
+        {"large-b", "Large Bank B", 1e307, 1.0, 0.0, 1.0},
+    };
+    const std::vector<std::vector<double>> oversized_exposures{
+        {0.0, 0.0}, {0.0, 0.0},
+    };
+    bool scale_rejected = false;
+    try {
+        (void)stable::run_stress_test(
+            oversized_banks, oversized_exposures, cascade_scenario
+        );
+    } catch (const std::invalid_argument&) {
+        scale_rejected = true;
+    }
+    require(scale_rejected, "unsafe aggregate balance-sheet scale was not rejected");
     return 0;
 }

@@ -19,6 +19,23 @@ WEB_ROOT = Path(__file__).with_name("web")
 MAX_BODY_BYTES = 1_000_000
 
 
+class _InvalidJSONPayload(ValueError):
+    """Raised when JSON contains duplicate object members or non-standard constants."""
+
+
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _InvalidJSONPayload(f"duplicate JSON object member: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_non_standard_constant(token: str):
+    raise _InvalidJSONPayload(f"non-standard JSON numeric constant: {token}")
+
+
 class StableRequestHandler(BaseHTTPRequestHandler):
     server_version = "STABLE/1.0"
     sys_version = ""
@@ -86,7 +103,11 @@ class StableRequestHandler(BaseHTTPRequestHandler):
             return
         try:
             raw = self.rfile.read(length)
-            payload = json.loads(raw.decode("utf-8"))
+            payload = json.loads(
+                raw.decode("utf-8"),
+                object_pairs_hook=_unique_json_object,
+                parse_constant=_reject_non_standard_constant,
+            )
             if path == "/api/compare":
                 result = compare_payload(payload)
             elif path == "/api/reverse-stress":
@@ -95,8 +116,22 @@ class StableRequestHandler(BaseHTTPRequestHandler):
                 result = sensitivity_payload(payload)
             else:
                 result = run_payload(payload)
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            self._json(400, {"error": "invalid_json", "message": "Request body must be valid UTF-8 JSON."})
+        except (
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+            _InvalidJSONPayload,
+            RecursionError,
+        ):
+            self._json(
+                400,
+                {
+                    "error": "invalid_json",
+                    "message": (
+                        "Request body must be well-formed UTF-8 JSON without duplicate "
+                        "object members or non-finite numeric constants."
+                    ),
+                },
+            )
             return
         except (TypeError, ValueError) as error:
             self._json(400, {"error": "invalid_input", "message": str(error)})

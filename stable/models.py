@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass
 from typing import Any
 
@@ -65,6 +66,16 @@ class FinancialNetwork:
         count = len(self.banks)
         if not 2 <= count <= 50:
             raise ValueError("the network must contain between 2 and 50 institutions")
+        try:
+            aggregate_assets = math.fsum(bank.total_assets for bank in self.banks)
+        except OverflowError as error:
+            raise ValueError(
+                "aggregate total_assets exceeds the safe floating-point limit"
+            ) from error
+        if aggregate_assets > sys.float_info.max / 32.0:
+            raise ValueError(
+                "aggregate total_assets exceeds the safe floating-point limit"
+            )
         ids = [bank.id for bank in self.banks]
         if len(set(ids)) != count:
             raise ValueError("bank ids must be unique")

@@ -127,6 +127,26 @@ class ServerIntegrationTests(unittest.TestCase):
             self.assertEqual(result["summary"]["evaluated_cells"], 6)
             self.assertEqual(len(result["rows"][0]), 3)
 
+    def test_strict_json_rejects_ambiguous_and_malformed_documents(self):
+        invalid_documents = (
+            b'{"network": {}, "network": {}}',
+            b'{"value": NaN}',
+            b'[' * 1500 + b']' * 1500,
+        )
+        for document in invalid_documents:
+            with self.subTest(document=document[:32]):
+                request = Request(
+                    f"{self.base_url}/api/simulate",
+                    data=document,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(HTTPError) as context:
+                    urlopen(request, timeout=2)
+                self.assertEqual(context.exception.code, 400)
+                response = json.loads(context.exception.read())
+                self.assertEqual(response["error"], "invalid_json")
+
     def test_wrong_content_type_is_rejected(self):
         request = Request(
             f"{self.base_url}/api/simulate", data=b"{}",

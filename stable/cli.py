@@ -5,11 +5,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 
+from . import __version__
 from .engine import run_stress_test
 from .models import MonteCarloConfig
 from .monte_carlo import run_monte_carlo
+from .network_analysis import analyze_network
 from .scenarios import demo_network, scenario_presets
 from .server import serve
 
@@ -17,13 +21,30 @@ from .server import serve
 def _simulate(args: argparse.Namespace) -> int:
     network = demo_network()
     scenario = scenario_presets()[args.scenario]
+    config = MonteCarloConfig(runs=args.runs, seed=args.seed)
     stress = run_stress_test(network, scenario).to_dict()
-    monte_carlo = run_monte_carlo(
-        network,
-        scenario,
-        MonteCarloConfig(runs=args.runs, seed=args.seed),
-    )
-    report = {"stress_test": stress, "monte_carlo": monte_carlo}
+    monte_carlo = run_monte_carlo(network, scenario, config)
+    report = {
+        "metadata": {
+            "application": "STABLE",
+            "version": __version__,
+            "report_schema_version": "1.0",
+            "engine": "python",
+            "scenario_preset": args.scenario,
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        },
+        "inputs": {
+            "network": {
+                "banks": [asdict(bank) for bank in network.banks],
+                "exposures": [list(row) for row in network.exposures],
+            },
+            "scenario": asdict(scenario),
+            "monte_carlo": asdict(config),
+        },
+        "stress_test": stress,
+        "monte_carlo": monte_carlo,
+        "network_analysis": analyze_network(network),
+    }
     rendered = json.dumps(report, indent=2, allow_nan=False)
     if args.output:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
