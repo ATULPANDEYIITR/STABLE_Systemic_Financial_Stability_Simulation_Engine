@@ -88,7 +88,7 @@ The browser prompts for the token and holds it in tab-scoped session storage. Do
 
 Completed simulation, comparison, reverse-stress, and sensitivity requests are stored with their original input payload and full result. The history API supports bounded pagination, run-type filtering, and scenario-name search. The audit table records run creation, history listing, and run viewing events.
 
-See [API.md](API.md) for endpoint and response contracts.
+See [API.md](API.md) for endpoint and response contracts and [DATABASE.md](DATABASE.md) for the SQLite schema and storage lifecycle.
 
 ## Backup and recovery
 

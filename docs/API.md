@@ -184,4 +184,11 @@ The response contains both axes, a row-major grid (asset-loss rate by row, fundi
 - 422 `calculation_error` — arithmetic calculation failed.
 - 404 `not_found` — route does not exist.
 
-Error responses use a JSON object with `error` and `message` fields. Validation occurs before calculations. Submitted inputs are processed in memory and are not written to disk by the server.
+Error responses use a JSON object with `error` and `message` fields. Validation occurs before calculations. Successful computation requests are saved transactionally to the configured SQLite database with the original request and complete result before the response is returned. When storage fails, the API returns `503 storage_unavailable`; it does not report an unsaved calculation as successful.
+
+Additional errors:
+
+- 401 `unauthorized` — a configured Bearer token is missing or invalid.
+- 503 `storage_unavailable` — persistent run history or audit storage is unavailable.
+
+Successful POST responses preserve their existing response fields and include a `run` metadata object with the saved run ID and summary metrics. Run-history records are retrieved through `GET /api/runs` and `GET /api/runs/{id}`.

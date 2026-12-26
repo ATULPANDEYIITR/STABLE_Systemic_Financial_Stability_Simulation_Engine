@@ -161,7 +161,7 @@ docker compose -f compose.yaml -f compose.production.yaml config
 docker compose -f compose.yaml -f compose.production.yaml up --build -d
 ```
 
-See [Operations](docs/OPERATIONS.md), [API](docs/API.md), and [Security](docs/SECURITY.md) for setup, backups, API access, and deployment boundaries. The shared token is a single-operator access control, not per-user RBAC; use a managed identity provider for multi-user deployments.
+See [Operations](docs/OPERATIONS.md), [API](docs/API.md), [Database](docs/DATABASE.md), and [Security](docs/SECURITY.md) for setup, backups, the persistence schema, API access, and deployment boundaries. The shared token is a single-operator access control, not per-user RBAC; use a managed identity provider for multi-user deployments.
 
 ## C++17 reference engine
 
