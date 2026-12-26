@@ -135,6 +135,8 @@ class ServerIntegrationTests(unittest.TestCase):
             self.assertEqual(len(result["rows"][0]), 3)
 
     def test_successful_simulation_is_persisted_and_retrievable(self):
+        with urlopen(f"{self.base_url}/api/runs?limit=100", timeout=2) as response:
+            before = json.loads(response.read())["pagination"]["total"]
         payload = demo_payload()
         payload["monte_carlo"]["runs"] = 3
         request = Request(
@@ -147,17 +149,22 @@ class ServerIntegrationTests(unittest.TestCase):
             result = json.loads(response.read())
         self.assertEqual(result["run"]["run_type"], "simulate")
         run_id = result["run"]["id"]
-        with urlopen(f"{self.base_url}/api/runs?limit=10", timeout=2) as response:
+        with urlopen(f"{self.base_url}/api/runs?limit=100", timeout=2) as response:
             history = json.loads(response.read())
-        self.assertEqual(history["pagination"]["total"], 1)
-        self.assertEqual(history["items"][0]["id"], run_id)
+        self.assertEqual(history["pagination"]["total"], before + 1)
+        self.assertIn(run_id, [item["id"] for item in history["items"]])
         with urlopen(f"{self.base_url}/api/runs/{run_id}", timeout=2) as response:
             stored = json.loads(response.read())
         self.assertEqual(stored["inputs"]["monte_carlo"]["runs"], 3)
         self.assertEqual(stored["result"]["stress_test"]["institution_count"], 5)
-        with urlopen(f"{self.base_url}/api/audit?limit=10", timeout=2) as response:
+        with urlopen(f"{self.base_url}/api/audit?limit=100", timeout=2) as response:
             audit = json.loads(response.read())
-        self.assertTrue(any(item["event_type"] == "simulation.created" for item in audit["items"]))
+        self.assertTrue(
+            any(
+                item["event_type"] == "simulation.created" and item["run_id"] == run_id
+                for item in audit["items"]
+            )
+        )
 
     def test_bearer_token_protects_compute_and_history_routes(self):
         self.server.api_token = "t" * 48
